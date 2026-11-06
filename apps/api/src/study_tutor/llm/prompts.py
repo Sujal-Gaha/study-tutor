@@ -1,3 +1,4 @@
+import re
 from collections.abc import Sequence
 
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
@@ -17,9 +18,27 @@ SYSTEM_PROMPT = (
 LESSON_WORDS = {"intro": 250, "core": 350, "stretch": 450}
 
 
+FENCE_TAGS = re.compile(r"<\s*/?\s*(?:learner_input|material|lesson)\s*>", re.IGNORECASE)
+_WHITESPACE_AND_CONTROL = re.compile(r"[\s\x00-\x1f\x7f]+")
+FILENAME_MAX_CHARS = 200
+MISCONCEPTION_MAX_CHARS = 300
+
+
+def _strip_fence_tags(text: str) -> str:
+    """Remove every fence tag, repeating so tags rebuilt from nested fragments are removed too."""
+    while (cleaned := FENCE_TAGS.sub("", text)) != text:
+        text = cleaned
+    return text
+
+
 def fence(tag: str, text: str) -> str:
-    cleaned = text.replace(f"</{tag}>", "").replace(f"<{tag}>", "")
-    return f"<{tag}>\n{cleaned}\n</{tag}>"
+    return f"<{tag}>\n{_strip_fence_tags(text)}\n</{tag}>"
+
+
+def _one_line(text: str, max_chars: int) -> str:
+    """Render untrusted text as a single capped line with no fence tags."""
+    collapsed = _WHITESPACE_AND_CONTROL.sub(" ", _strip_fence_tags(text)).strip()
+    return collapsed[:max_chars]
 
 
 def _messages(body: str) -> list[BaseMessage]:
@@ -38,7 +57,7 @@ def _topic_block(topic: TopicContext) -> str:
         lines.append("This is a review of a topic the learner has studied before.")
     if topic.misconceptions:
         lines.append("Misconceptions the learner showed before (address them directly):")
-        lines.extend(f"- {m}" for m in topic.misconceptions)
+        lines.extend(f"- {_one_line(m, MISCONCEPTION_MAX_CHARS)}" for m in topic.misconceptions)
     return "\n".join(lines)
 
 
@@ -46,7 +65,10 @@ def _sources_block(sources: Sequence[SourceChunk]) -> str:
     if not sources:
         return ""
     parts = ["Base the material on these excerpts from the learner's documents and cite them as [1], [2]:"]
-    parts.extend(f"[{n}] {s.filename}\n{fence('material', s.text)}" for n, s in enumerate(sources, start=1))
+    parts.extend(
+        f"[{n}] {_one_line(s.filename, FILENAME_MAX_CHARS)}\n{fence('material', s.text)}"
+        for n, s in enumerate(sources, start=1)
+    )
     return "\n\n" + "\n\n".join(parts)
 
 
