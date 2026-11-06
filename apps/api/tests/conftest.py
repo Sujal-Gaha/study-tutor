@@ -8,8 +8,10 @@ from pydantic import SecretStr
 from study_tutor.config import Settings
 from study_tutor.db.database import Database
 from study_tutor.db.learners import Learner, LearnerRepo
+from study_tutor.llm.fake import FakeCourse, FakeTutorModel
 
 TEST_SECRET = "test-secret-" + "x" * 32
+FIXTURES = Path(__file__).parent / "fixtures"
 
 
 @pytest.fixture
@@ -48,3 +50,13 @@ async def db(settings: Settings) -> AsyncIterator[Database]:
 
 async def make_learner(db: Database, clock: FixedClock, username: str = "ada") -> Learner:
     return await LearnerRepo(db, clock).create(username, "hash-not-checked-here")
+
+
+@pytest.fixture
+def tiny_course() -> FakeCourse:
+    return FakeCourse.from_json(FIXTURES / "tiny_course.json")
+
+
+@pytest.fixture
+def fake_model(tiny_course: FakeCourse) -> FakeTutorModel:
+    return FakeTutorModel(tiny_course)

@@ -1,0 +1,49 @@
+{
+  "syllabus": {
+    "topics": [
+      {"title": "Variables", "summary": "Naming values and storing them for later use."},
+      {"title": "Conditionals", "summary": "Choosing which code runs with if, elif and else."},
+      {"title": "Loops", "summary": "Repeating work with for and while loops."}
+    ]
+  },
+  "lesson": "A **variable** is a name that refers to a value. For example, `count = 3` stores 3 under the name count so you can use it later.",
+  "quiz": {
+    "mcq": [
+      {
+        "kind": "mcq",
+        "prompt": "What does `count = 3` do?",
+        "options": ["Stores 3 in count", "Checks if count equals 3", "Prints 3", "Deletes count"],
+        "correct_index": 0,
+        "option_rationales": [
+          "Assignment binds the name to the value.",
+          "Comparison uses ==, not =.",
+          "Printing needs print().",
+          "Deletion uses del."
+        ],
+        "explanation": "A single = assigns a value to a name."
+      },
+      {
+        "kind": "mcq",
+        "prompt": "Which of these is a valid variable name?",
+        "options": ["2count", "total_count", "total-count", "class"],
+        "correct_index": 1,
+        "option_rationales": [
+          "Names cannot start with a digit.",
+          "Letters, digits and underscores are allowed.",
+          "Hyphens are not allowed in names.",
+          "class is a reserved keyword."
+        ],
+        "explanation": "Names use letters, digits and underscores and cannot start with a digit."
+      }
+    ],
+    "short_answer": {
+      "kind": "short",
+      "prompt": "Explain what a variable is in your own words.",
+      "rubric": [
+        {"description": "Says a variable is a name for a value"},
+        {"description": "Mentions that the value can be used later"}
+      ],
+      "reference_answer": "A variable is a name that refers to a value so the program can use it later."
+    }
+  }
+}
