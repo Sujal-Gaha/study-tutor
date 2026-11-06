@@ -1,10 +1,12 @@
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from pydantic import SecretStr
 
 from study_tutor.config import Settings
@@ -16,6 +18,7 @@ from study_tutor.db.sessions import SessionRepo
 from study_tutor.llm.fake import FakeCourse, FakeTutorModel
 from study_tutor.tutor.graph import TutorGraph, compile_tutor_graph
 from study_tutor.tutor.nodes import TutorContext
+from study_tutor.tutor.service import TutorService
 
 TEST_SECRET = "test-secret-" + "x" * 32
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -98,3 +101,24 @@ async def harness(db: Database, clock: FixedClock, fake_model: FakeTutorModel) -
     )
     graph = compile_tutor_graph(InMemorySaver())
     return TutorHarness(db, clock, fake_model, learner.id, profiles, progress, sessions, context, graph)
+
+
+@asynccontextmanager
+async def open_service(
+    settings: Settings, clock: FixedClock, model: FakeTutorModel, max_topics: int = 2
+) -> AsyncIterator[TutorService]:
+    database = await Database.open(settings.database_path)
+    try:
+        async with AsyncSqliteSaver.from_conn_string(settings.checkpoint_path) as saver:
+            await saver.setup()  # adelete_thread() fails with "no such table" until the tables exist
+            context = TutorContext(
+                model=model,
+                profiles=ProfileRepo(database, clock),
+                progress=ProgressRepo(database, clock),
+                sessions=SessionRepo(database, clock),
+                clock=clock,
+                max_topics_per_session=max_topics,
+            )
+            yield TutorService(graph=compile_tutor_graph(saver), context=context, checkpointer=saver)
+    finally:
+        await database.close()

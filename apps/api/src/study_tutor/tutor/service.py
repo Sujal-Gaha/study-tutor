@@ -1,0 +1,203 @@
+import asyncio
+import logging
+from collections.abc import AsyncIterator
+from typing import Any, Literal, cast
+
+from langchain_core.runnables import RunnableConfig
+from langgraph.checkpoint.base import BaseCheckpointSaver
+from langgraph.types import Command, StreamPart
+
+from study_tutor.db.sessions import StudySession
+from study_tutor.errors import AppError, ConflictError, InvalidInputError, NotFoundError
+from study_tutor.metrics import track
+from study_tutor.tutor.events import (
+    DecisionEvent,
+    ErrorEvent,
+    FinishReason,
+    PromptEvent,
+    PromptEventModel,
+    QuestionEvent,
+    SourceRef,
+    TopicPublic,
+    TutorEventModel,
+    prompt_adapter,
+    tutor_event_adapter,
+)
+from study_tutor.tutor.graph import RECURSION_LIMIT, TutorGraph, thread_id
+from study_tutor.tutor.nodes import TutorContext
+from study_tutor.tutor.schemas import (
+    AnswerCommand,
+    AnswerFeedback,
+    Decision,
+    DecisionCommand,
+    OutputModel,
+    StartCommand,
+    TopicContext,
+)
+from study_tutor.tutor.state import TutorState
+
+logger = logging.getLogger(__name__)
+
+GraphInput = TutorState | Command[Any] | None
+
+
+class SessionView(OutputModel):
+    session_id: str
+    status: Literal["active", "finished"]
+    topic: TopicPublic | None
+    sources: list[SourceRef]
+    lesson: str
+    feedback: list[AnswerFeedback]
+    prompt: PromptEvent | None
+    needs_start: bool
+    finished_reason: FinishReason | None
+
+
+def _to_event(part: StreamPart[Any, Any]) -> TutorEventModel | None:
+    if part["type"] == "custom":
+        return tutor_event_adapter.validate_python(part["data"])
+    if part["type"] == "updates":
+        interrupts = part["data"].get("__interrupt__")
+        if interrupts:
+            return prompt_adapter.validate_python(interrupts[0].value)
+    return None
+
+
+class TutorService:
+    def __init__(
+        self, *, graph: TutorGraph, context: TutorContext, checkpointer: BaseCheckpointSaver[str]
+    ) -> None:
+        self._graph = graph
+        self._context = context
+        self._checkpointer = checkpointer
+        self._locks: dict[str, asyncio.Lock] = {}
+
+    @staticmethod
+    def _config(learner_id: str, session_id: str) -> RunnableConfig:
+        return {
+            "configurable": {"thread_id": thread_id(learner_id, session_id)},
+            "recursion_limit": RECURSION_LIMIT,
+        }
+
+    async def _owned(self, learner_id: str, session_id: str) -> StudySession:
+        session = await self._context.sessions.get(learner_id, session_id)
+        if session is None:
+            raise NotFoundError("Study session not found.")
+        return session
+
+    async def start_or_resume(self, learner_id: str) -> tuple[StudySession, bool]:
+        if await self._context.profiles.get(learner_id) is None:
+            raise ConflictError("Create a study profile before starting a session.")
+        active = await self._context.sessions.get_active(learner_id)
+        if active is not None:
+            return active, True
+        return await self._context.sessions.create(learner_id), False
+
+    async def _pending(
+        self, config: RunnableConfig
+    ) -> tuple[dict[str, Any], tuple[str, ...], PromptEventModel | None]:
+        snapshot = await self._graph.aget_state(config)
+        prompt = prompt_adapter.validate_python(snapshot.interrupts[0].value) if snapshot.interrupts else None
+        return dict(snapshot.values or {}), tuple(snapshot.next), prompt
+
+    async def view(self, learner_id: str, session_id: str) -> SessionView:
+        session = await self._owned(learner_id, session_id)
+        values, _, prompt = await self._pending(self._config(learner_id, session_id))
+        topic = values.get("topic")
+        return SessionView(
+            session_id=session.id,
+            status=session.status,
+            topic=TopicPublic.from_context(TopicContext.model_validate(topic)) if topic else None,
+            sources=[SourceRef.model_validate(s) for s in values.get("sources", [])],
+            lesson=values.get("lesson", ""),
+            feedback=[AnswerFeedback.model_validate(f) for f in values.get("feedback", [])],
+            prompt=prompt,
+            needs_start=session.status == "active" and prompt is None,
+            finished_reason=cast(FinishReason | None, values.get("finished_reason"))
+            if session.status == "finished"
+            else None,
+        )
+
+    async def _graph_input(
+        self,
+        learner_id: str,
+        session_id: str,
+        config: RunnableConfig,
+        command: StartCommand | AnswerCommand | DecisionCommand,
+    ) -> GraphInput:
+        values, pending_nodes, prompt = await self._pending(config)
+        if isinstance(command, StartCommand):
+            if prompt is not None:
+                raise ConflictError("This session is waiting for your response. Reload to see it.")
+            if not values:
+                return {"learner_id": learner_id, "session_id": session_id, "topics_done": []}
+            if pending_nodes:
+                return None  # resume a run that stopped on an error
+            raise ConflictError("There is nothing left to run in this session.")
+        if isinstance(command, AnswerCommand):
+            if not isinstance(prompt, QuestionEvent):
+                raise ConflictError("This session is not waiting for an answer right now.")
+            if prompt.question.kind != command.answer.kind:
+                raise InvalidInputError("That answer does not match the question type.")
+            return Command(resume=command.answer.model_dump(mode="json"))
+        if not isinstance(prompt, DecisionEvent):
+            raise ConflictError("This session is not waiting for a decision right now.")
+        return Command(resume=Decision(action=command.action).model_dump())
+
+    async def advance(
+        self,
+        learner_id: str,
+        session_id: str,
+        command: StartCommand | AnswerCommand | DecisionCommand,
+    ) -> AsyncIterator[TutorEventModel]:
+        session = await self._owned(learner_id, session_id)
+        if session.status == "finished":
+            raise ConflictError("This session has finished. Start a new one from your dashboard.")
+        config = self._config(learner_id, session_id)
+        graph_input = await self._graph_input(learner_id, session_id, config, command)
+        lock = self._locks.setdefault(session_id, asyncio.Lock())
+        if lock.locked():
+            raise ConflictError("This session is already working on a request. Wait for it to finish.")
+        await lock.acquire()  # uncontended, so this cannot suspend between the check and the acquire
+        return self._run(lock, graph_input, config, learner_id, session_id, command.kind)
+
+    async def _run(
+        self,
+        lock: asyncio.Lock,
+        graph_input: GraphInput,
+        config: RunnableConfig,
+        learner_id: str,
+        session_id: str,
+        kind: str,
+    ) -> AsyncIterator[TutorEventModel]:
+        try:
+            async with track(
+                "advance", learner_id=learner_id, session_id=session_id, command=kind
+            ) as metrics:
+                try:
+                    async for part in self._graph.astream(
+                        graph_input,
+                        config,
+                        context=self._context,
+                        stream_mode=["custom", "updates"],
+                        version="v2",
+                    ):
+                        event = _to_event(part)
+                        if event is not None:
+                            yield event
+                except AppError as exc:
+                    metrics.outcome = exc.code
+                    yield ErrorEvent(code=exc.code, detail=exc.detail)
+                except Exception as exc:
+                    metrics.outcome = "internal_error"
+                    logger.error("Tutor graph failed with %s (session %s)", type(exc).__name__, session_id)
+                    yield ErrorEvent(code="internal_error", detail="Something went wrong. Please try again.")
+        finally:
+            lock.release()
+            # advance() checks and acquires without awaiting, so nobody can be holding this lock now.
+            if self._locks.get(session_id) is lock:
+                del self._locks[session_id]
+
+    async def delete_threads(self, learner_id: str) -> None:
+        for session_id in await self._context.sessions.list_ids(learner_id):
+            await self._checkpointer.adelete_thread(thread_id(learner_id, session_id))
