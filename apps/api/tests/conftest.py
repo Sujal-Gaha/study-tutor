@@ -1,14 +1,21 @@
 from collections.abc import AsyncIterator
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import SecretStr
 
 from study_tutor.config import Settings
 from study_tutor.db.database import Database
 from study_tutor.db.learners import Learner, LearnerRepo
+from study_tutor.db.profiles import ProfileRepo
+from study_tutor.db.progress import ProgressRepo
+from study_tutor.db.sessions import SessionRepo
 from study_tutor.llm.fake import FakeCourse, FakeTutorModel
+from study_tutor.tutor.graph import TutorGraph, compile_tutor_graph
+from study_tutor.tutor.nodes import TutorContext
 
 TEST_SECRET = "test-secret-" + "x" * 32
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -60,3 +67,34 @@ def tiny_course() -> FakeCourse:
 @pytest.fixture
 def fake_model(tiny_course: FakeCourse) -> FakeTutorModel:
     return FakeTutorModel(tiny_course)
+
+
+@dataclass
+class TutorHarness:
+    db: Database
+    clock: FixedClock
+    model: FakeTutorModel
+    learner_id: str
+    profiles: ProfileRepo
+    progress: ProgressRepo
+    sessions: SessionRepo
+    context: TutorContext
+    graph: TutorGraph
+
+
+@pytest.fixture
+async def harness(db: Database, clock: FixedClock, fake_model: FakeTutorModel) -> TutorHarness:
+    learner = await make_learner(db, clock)
+    profiles, progress, sessions = ProfileRepo(db, clock), ProgressRepo(db, clock), SessionRepo(db, clock)
+    topics = [(t.title, t.summary) for t in fake_model.course.syllabus.topics]
+    await profiles.create(learner.id, "Python", "Automate small tasks", topics)
+    context = TutorContext(
+        model=fake_model,
+        profiles=profiles,
+        progress=progress,
+        sessions=sessions,
+        clock=clock,
+        max_topics_per_session=2,
+    )
+    graph = compile_tutor_graph(InMemorySaver())
+    return TutorHarness(db, clock, fake_model, learner.id, profiles, progress, sessions, context, graph)
