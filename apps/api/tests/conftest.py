@@ -1,9 +1,13 @@
+from collections.abc import AsyncIterator
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 from pydantic import SecretStr
 
 from study_tutor.config import Settings
+from study_tutor.db.database import Database
+from study_tutor.db.learners import Learner, LearnerRepo
 
 TEST_SECRET = "test-secret-" + "x" * 32
 
@@ -17,3 +21,30 @@ def settings(tmp_path: Path) -> Settings:
         checkpoint_path=str(tmp_path / "checkpoints.db"),
         chroma_path=str(tmp_path / "chroma"),
     )
+
+
+class FixedClock:
+    def __init__(self, start: datetime = datetime(2026, 11, 6, 9, 0, tzinfo=UTC)) -> None:
+        self.now = start
+
+    def __call__(self) -> datetime:
+        return self.now
+
+    def advance(self, **kwargs: float) -> None:
+        self.now += timedelta(**kwargs)
+
+
+@pytest.fixture
+def clock() -> FixedClock:
+    return FixedClock()
+
+
+@pytest.fixture
+async def db(settings: Settings) -> AsyncIterator[Database]:
+    database = await Database.open(settings.database_path)
+    yield database
+    await database.close()
+
+
+async def make_learner(db: Database, clock: FixedClock, username: str = "ada") -> Learner:
+    return await LearnerRepo(db, clock).create(username, "hash-not-checked-here")

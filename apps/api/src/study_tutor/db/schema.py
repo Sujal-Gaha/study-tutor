@@ -1,0 +1,70 @@
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS learners (
+    id TEXT PRIMARY KEY,
+    username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    password_hash TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS profiles (
+    learner_id TEXT PRIMARY KEY REFERENCES learners(id) ON DELETE CASCADE,
+    subject TEXT NOT NULL,
+    goals TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS topics (
+    id TEXT PRIMARY KEY,
+    learner_id TEXT NOT NULL REFERENCES learners(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    UNIQUE (learner_id, position)
+);
+
+CREATE TABLE IF NOT EXISTS topic_progress (
+    learner_id TEXT NOT NULL REFERENCES learners(id) ON DELETE CASCADE,
+    topic_id TEXT NOT NULL REFERENCES topics(id) ON DELETE CASCADE,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    last_score REAL,
+    best_score REAL,
+    mastered INTEGER NOT NULL DEFAULT 0,
+    easiness REAL NOT NULL DEFAULT 2.5,
+    repetitions INTEGER NOT NULL DEFAULT 0,
+    interval_days INTEGER NOT NULL DEFAULT 0,
+    due_at TEXT,
+    last_studied_at TEXT,
+    PRIMARY KEY (learner_id, topic_id)
+);
+
+CREATE TABLE IF NOT EXISTS misconceptions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    learner_id TEXT NOT NULL REFERENCES learners(id) ON DELETE CASCADE,
+    topic_id TEXT NOT NULL REFERENCES topics(id) ON DELETE CASCADE,
+    description TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+    id TEXT PRIMARY KEY,
+    learner_id TEXT NOT NULL REFERENCES learners(id) ON DELETE CASCADE,
+    status TEXT NOT NULL CHECK (status IN ('active', 'finished')),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS attempts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    learner_id TEXT NOT NULL REFERENCES learners(id) ON DELETE CASCADE,
+    session_id TEXT NOT NULL,
+    topic_id TEXT NOT NULL REFERENCES topics(id) ON DELETE CASCADE,
+    question_index INTEGER NOT NULL,
+    question_kind TEXT NOT NULL CHECK (question_kind IN ('mcq', 'short')),
+    score REAL NOT NULL,
+    created_at TEXT NOT NULL,
+    UNIQUE (session_id, topic_id, question_index)
+);
+
+CREATE INDEX IF NOT EXISTS idx_misconceptions_topic ON misconceptions (learner_id, topic_id);
+CREATE INDEX IF NOT EXISTS idx_sessions_learner ON sessions (learner_id, status);
+"""
