@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from study_tutor.config import get_settings
+from study_tutor.config import Settings, get_settings
 
 
 class HealthResponse(BaseModel):
@@ -10,8 +10,8 @@ class HealthResponse(BaseModel):
     model: str
 
 
-def create_app() -> FastAPI:
-    settings = get_settings()
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or get_settings()
     app = FastAPI(title="Study Tutor API", version="0.1.0")
     app.add_middleware(
         CORSMiddleware,
@@ -28,10 +28,7 @@ def create_app() -> FastAPI:
     return app
 
 
-app = create_app()
-
-
 def run() -> None:
     import uvicorn
 
-    uvicorn.run("study_tutor.main:app", host="127.0.0.1", port=8000, reload=True)
+    uvicorn.run("study_tutor.main:create_app", factory=True, host="127.0.0.1", port=8000, reload=True)

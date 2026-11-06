@@ -30,15 +30,19 @@ module-name = "study_tutor"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["tests"]
+addopts = "--import-mode=importlib"
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 
 [tool.ruff]
-line-length = 100
+line-length = 110
 target-version = "py313"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM", "ASYNC"]
+# The formatter owns line length; long SQL strings and assertions are allowed.
+ignore = ["E501"]
 
 [tool.mypy]
 python_version = "3.13"

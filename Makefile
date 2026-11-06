@@ -9,13 +9,15 @@ setup:
 	cd $(API_DIR) && uv sync
 	pnpm install
 	@test -f $(API_DIR)/.env || cp $(API_DIR)/.env.example $(API_DIR)/.env
+	@grep -q '^TUTOR_JWT_SECRET=' $(API_DIR)/.env || \
+		echo "TUTOR_JWT_SECRET=$$(cd $(API_DIR) && uv run python -c 'import secrets; print(secrets.token_urlsafe(48))')" >> $(API_DIR)/.env
 
 # Runs the API (port 8000) and the web dev server (port 5173) together.
 dev:
 	$(MAKE) -j2 dev-api dev-web
 
 dev-api:
-	cd $(API_DIR) && uv run uvicorn study_tutor.main:app --reload --host 127.0.0.1 --port $(API_PORT)
+	cd $(API_DIR) && uv run uvicorn study_tutor.main:create_app --factory --reload --host 127.0.0.1 --port $(API_PORT)
 
 dev-web:
 	pnpm dev:web
