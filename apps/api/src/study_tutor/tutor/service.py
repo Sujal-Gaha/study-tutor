@@ -122,16 +122,14 @@ class TutorService:
             return active, True
         return await self._context.sessions.create(learner_id), False
 
-    async def _pending(
-        self, config: RunnableConfig
-    ) -> tuple[dict[str, Any], tuple[str, ...], PromptEventModel | None]:
+    async def _pending(self, config: RunnableConfig) -> tuple[dict[str, Any], PromptEventModel | None]:
         snapshot = await self._graph.aget_state(config)
         prompt = prompt_adapter.validate_python(snapshot.interrupts[0].value) if snapshot.interrupts else None
-        return dict(snapshot.values or {}), tuple(snapshot.next), prompt
+        return dict(snapshot.values or {}), prompt
 
     async def view(self, learner_id: str, session_id: str) -> SessionView:
         session = await self._owned(learner_id, session_id)
-        values, _, prompt = await self._pending(self._config(learner_id, session_id))
+        values, prompt = await self._pending(self._config(learner_id, session_id))
         topic = values.get("topic")
         return SessionView(
             session_id=session.id,
@@ -154,15 +152,13 @@ class TutorService:
         config: RunnableConfig,
         command: StartCommand | AnswerCommand | DecisionCommand,
     ) -> GraphInput:
-        values, pending_nodes, prompt = await self._pending(config)
+        values, prompt = await self._pending(config)
         if isinstance(command, StartCommand):
             if prompt is not None:
                 raise ConflictError("This session is waiting for your response. Reload to see it.")
             if not values:
                 return {"learner_id": learner_id, "session_id": session_id, "topics_done": []}
-            if pending_nodes:
-                return None  # resume a run that stopped on an error
-            raise ConflictError("There is nothing left to run in this session.")
+            return None  # resume a run that stopped on an error or was cut off mid-stream
         if isinstance(command, AnswerCommand):
             if not isinstance(prompt, QuestionEvent):
                 raise ConflictError("This session is not waiting for an answer right now.")

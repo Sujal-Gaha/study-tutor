@@ -232,3 +232,37 @@ async def test_session_can_advance_again_after_a_full_iteration(
         events = await collect(await service.advance(learner.id, session.id, correct_mcq(fake_model, 0)))
 
     assert events[0].event == "feedback"
+
+
+async def test_stream_closed_mid_run_can_be_resumed(
+    settings: Settings, clock: FixedClock, fake_model: FakeTutorModel
+) -> None:
+    learner = await learner_with_profile(settings, clock, fake_model)
+    async with open_service(settings, clock, fake_model) as service:
+        session, _ = await service.start_or_resume(learner.id)
+        stream = await service.advance(learner.id, session.id, StartCommand())
+        for _ in range(3):
+            await anext(stream)
+        await stream.aclose()
+
+        view = await service.view(learner.id, session.id)
+        events = await collect(await service.advance(learner.id, session.id, StartCommand()))
+
+    assert view.needs_start and view.prompt is None
+    assert isinstance(events[-1], QuestionEvent) and events[-1].index == 0
+
+
+async def test_closing_a_partly_read_stream_twice_releases_the_session_once(
+    settings: Settings, clock: FixedClock, fake_model: FakeTutorModel
+) -> None:
+    learner = await learner_with_profile(settings, clock, fake_model)
+    async with open_service(settings, clock, fake_model) as service:
+        session, _ = await service.start_or_resume(learner.id)
+        stream = await service.advance(learner.id, session.id, StartCommand())
+        await anext(stream)
+        await stream.aclose()
+        await stream.aclose()
+
+        events = await collect(await service.advance(learner.id, session.id, StartCommand()))
+
+    assert isinstance(events[-1], QuestionEvent)
