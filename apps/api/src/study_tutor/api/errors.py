@@ -41,7 +41,9 @@ async def _validation_error(request: Request, exc: Exception) -> JSONResponse:
         for error in exc.errors()
     ]
     first = errors[0] if errors else {"loc": [], "msg": "Invalid request."}
-    field = first["loc"][-1] if first["loc"] else "request"
+    last = first["loc"][-1] if first["loc"] else ""
+    # Malformed JSON reports a character offset as its location.
+    field = "request" if not last or last.isdigit() else last
     return JSONResponse(
         {"detail": f"{field}: {first['msg']}", "code": "invalid_input", "errors": errors},
         status_code=422,

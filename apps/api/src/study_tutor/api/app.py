@@ -84,18 +84,26 @@ def create_app(
     @app.middleware("http")
     async def log_requests(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
         started = time.perf_counter()
-        response = await call_next(request)
-        route = request.scope.get("route")
-        http_logger.info(
-            json.dumps(
-                {
-                    "method": request.method,
-                    "route": getattr(route, "path", "unmatched"),
-                    "status": response.status_code,
-                    "latency_ms": round((time.perf_counter() - started) * 1000, 1),
-                }
+
+        def log(status: int) -> None:
+            route = request.scope.get("route")
+            http_logger.info(
+                json.dumps(
+                    {
+                        "method": request.method,
+                        "route": getattr(route, "path", "unmatched"),
+                        "status": status,
+                        "latency_ms": round((time.perf_counter() - started) * 1000, 1),
+                    }
+                )
             )
-        )
+
+        try:
+            response = await call_next(request)
+        except Exception:
+            log(500)
+            raise
+        log(response.status_code)
         return response
 
     for router in ROUTERS:
