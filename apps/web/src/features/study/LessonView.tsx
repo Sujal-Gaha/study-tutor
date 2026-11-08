@@ -13,7 +13,8 @@ export function LessonView({ lesson, streaming, sources }: LessonViewProps) {
     <article aria-busy={streaming} className="rounded-lg border border-slate-200 bg-white p-6">
       <h2 className="sr-only">Lesson</h2>
       <div className="lesson text-slate-800">
-        <ReactMarkdown>{lesson}</ReactMarkdown>
+        {/* Images would make the browser fetch URLs chosen by the model. */}
+        <ReactMarkdown disallowedElements={['img']}>{lesson}</ReactMarkdown>
       </div>
       {streaming && <p role="status" className="mt-3 text-sm text-slate-500">Writing your lesson…</p>}
       {sources.length > 0 && (
