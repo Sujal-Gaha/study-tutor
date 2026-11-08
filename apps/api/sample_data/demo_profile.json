@@ -1,0 +1,8 @@
+{
+  "username": "demo",
+  "password": "demo password",
+  "subject": "Python programming",
+  "goals": "Write small scripts that automate spreadsheet chores",
+  "mcq_choice": 0,
+  "short_answer": "A variable is a name that refers to a value, so the program can reuse the correct value later."
+}

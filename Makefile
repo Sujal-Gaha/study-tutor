@@ -1,4 +1,4 @@
-.PHONY: setup dev dev-api dev-web test test-api test-web lint lint-api lint-web typecheck api-types
+.PHONY: setup dev dev-api dev-web test test-api test-web lint lint-api lint-web typecheck api-types demo demo-fake
 
 API_DIR := apps/api
 # Override when 8000 is taken: `make dev API_PORT=8010`. The Vite proxy reads it too.
@@ -46,3 +46,10 @@ typecheck:
 api-types:
 	cd $(API_DIR) && uv run python -m study_tutor.openapi > ../../packages/api-types/openapi.json
 	pnpm --filter @study-tutor/api-types generate
+
+# Scripted study session that survives a simulated restart. `demo` needs Ollama; `demo-fake` does not.
+demo:
+	cd $(API_DIR) && uv run python -m study_tutor.demo
+
+demo-fake:
+	cd $(API_DIR) && uv run python -m study_tutor.demo --fake
