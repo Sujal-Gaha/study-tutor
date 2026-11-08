@@ -29,3 +29,17 @@ def test_reads_prefixed_environment(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_secret_is_not_in_repr() -> None:
     settings = Settings(_env_file=None, jwt_secret=SecretStr("s" * 40))
     assert "s" * 40 not in repr(settings)
+
+
+def test_embedding_settings_are_bounded() -> None:
+    settings = Settings(_env_file=None, jwt_secret=SecretStr("s" * 32))
+    assert 0 < settings.retrieval_max_distance <= 2
+    assert settings.embedding_timeout_seconds > 0
+
+    for bad in (
+        {"retrieval_max_distance": 0},
+        {"retrieval_max_distance": 2.5},
+        {"embedding_timeout_seconds": 0},
+    ):
+        with pytest.raises(ValidationError):
+            Settings(_env_file=None, jwt_secret=SecretStr("s" * 32), **bad)

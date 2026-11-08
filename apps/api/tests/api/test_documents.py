@@ -1,9 +1,12 @@
 import asyncio
 
+import httpx
 from conftest import PASSWORD, create_profile, signup
 from fastapi.testclient import TestClient
 from sse import parse_sse
 
+from study_tutor.api.app import create_app
+from study_tutor.config import Settings
 from study_tutor.documents.store import ChromaMaterialStore
 from study_tutor.llm.fake import FakeTutorModel
 
@@ -69,3 +72,10 @@ def test_account_deletion_removes_material(client: TestClient, materials: Chroma
     client.request("DELETE", "/api/account", json={"password": PASSWORD})
 
     assert asyncio.run(materials.search(str(learner["id"]), "notes", k=3)) == []
+
+
+def test_embedding_client_has_a_timeout(settings: Settings, fake_model: FakeTutorModel) -> None:
+    # Without it a stalled Ollama hangs uploads and lesson retrieval forever.
+    with TestClient(create_app(settings, model=fake_model)) as client:
+        embeddings = client.app.state.services.materials._embeddings  # type: ignore[attr-defined]
+        assert embeddings._async_client._client.timeout == httpx.Timeout(settings.embedding_timeout_seconds)

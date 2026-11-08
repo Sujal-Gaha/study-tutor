@@ -66,8 +66,13 @@ def create_app(
             tutor_model = model or OllamaTutorModel(settings)
             material_store = materials or ChromaMaterialStore(
                 settings.chroma_path,
-                OllamaEmbeddings(model=settings.embedding_model, base_url=settings.ollama_base_url),
+                OllamaEmbeddings(
+                    model=settings.embedding_model,
+                    base_url=settings.ollama_base_url,
+                    client_kwargs={"timeout": settings.embedding_timeout_seconds},
+                ),
                 embedding_model=settings.embedding_model,
+                max_distance=settings.retrieval_max_distance,
             )
             profiles = ProfileRepo(db, clock)
             progress = ProgressRepo(db, clock)

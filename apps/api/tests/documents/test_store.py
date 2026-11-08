@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import httpx
 import pytest
 from langchain_core.embeddings import DeterministicFakeEmbedding, Embeddings
 
@@ -13,6 +14,30 @@ class OfflineEmbeddings(Embeddings):
 
     def embed_query(self, text: str) -> list[float]:
         raise ConnectionError("refused")
+
+
+class TimeoutEmbeddings(Embeddings):
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        raise httpx.ReadTimeout("stalled")
+
+    def embed_query(self, text: str) -> list[float]:
+        raise httpx.ReadTimeout("stalled")
+
+
+class FixedEmbeddings(Embeddings):
+    """Maps known texts to chosen vectors so cosine distances are predictable."""
+
+    VECTORS = {
+        "query": [1.0, 0.0],
+        "near": [1.0, 0.1],  # cosine distance to the query ~0.005
+        "far": [0.0, 1.0],  # orthogonal to the query: distance 1.0
+    }
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        return [self.VECTORS[text] for text in texts]
+
+    def embed_query(self, text: str) -> list[float]:
+        return self.VECTORS[text]
 
 
 def store(tmp_path: Path) -> ChromaMaterialStore:
@@ -63,3 +88,42 @@ async def test_embedding_outage_is_reported(tmp_path: Path) -> None:
 
     with pytest.raises(LLMUnavailableError, match="nomic-embed-text"):
         await materials.add("A", "D1", "notes.md", ["text"])
+
+
+async def test_search_drops_chunks_beyond_max_distance(tmp_path: Path) -> None:
+    materials = ChromaMaterialStore(str(tmp_path / "chroma"), FixedEmbeddings(), max_distance=0.5)
+    await materials.add("A", "D1", "notes.md", ["near", "far"])
+
+    found = await materials.search("A", "query", k=5)
+
+    assert [s.text for s in found] == ["near"]
+
+
+async def test_search_returns_nothing_when_every_chunk_is_too_far(tmp_path: Path) -> None:
+    materials = ChromaMaterialStore(str(tmp_path / "chroma"), FixedEmbeddings(), max_distance=0.5)
+    await materials.add("A", "D1", "notes.md", ["far"])
+
+    assert await materials.search("A", "query", k=5) == []
+
+
+async def test_search_without_max_distance_keeps_every_neighbour(tmp_path: Path) -> None:
+    materials = ChromaMaterialStore(str(tmp_path / "chroma"), FixedEmbeddings())
+    await materials.add("A", "D1", "notes.md", ["near", "far"])
+
+    assert [s.text for s in await materials.search("A", "query", k=5)] == ["near", "far"]
+
+
+async def test_embedding_timeout_is_reported_on_add(tmp_path: Path) -> None:
+    materials = ChromaMaterialStore(str(tmp_path / "chroma"), TimeoutEmbeddings())
+
+    with pytest.raises(LLMUnavailableError):
+        await materials.add("A", "D1", "notes.md", ["text"])
+
+
+async def test_embedding_timeout_is_reported_on_search(tmp_path: Path) -> None:
+    # An empty collection returns before embedding, so give it a chunk first.
+    await store(tmp_path).add("A", "D1", "notes.md", ["text"])
+    materials = ChromaMaterialStore(str(tmp_path / "chroma"), TimeoutEmbeddings())
+
+    with pytest.raises(LLMUnavailableError):
+        await materials.search("A", "text", k=3)

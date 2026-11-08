@@ -25,6 +25,11 @@ class Settings(BaseSettings):
     max_topics_per_session: int = Field(default=3, ge=1, le=10)
 
     embedding_model: str = "nomic-embed-text"
+    # Separate from llm_timeout_seconds: an upload embeds every chunk in one non-streaming request,
+    # and the first call also loads the model, so it can legitimately outlast a chat reply.
+    embedding_timeout_seconds: float = Field(default=120.0, gt=0)
+    # Cosine distance for nomic-embed-text: related text measured 0.09-0.39, unrelated 0.48-0.55.
+    retrieval_max_distance: float = Field(default=0.45, gt=0, le=2)
     chroma_path: str = "data/chroma"
     max_upload_mb: int = Field(default=5, ge=1, le=50)
 
