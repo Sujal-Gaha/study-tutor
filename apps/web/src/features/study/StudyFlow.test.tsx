@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { expect, test } from 'vitest'
-import { decisionEvent, sessionView, shortEvent, topic, wrongShortFeedback } from '../../test/fixtures.ts'
+import { decisionEvent, mcqEvent, sessionView, shortEvent, topic, wrongShortFeedback } from '../../test/fixtures.ts'
 import { renderApp } from '../../test/render.tsx'
 import { server } from '../../test/server.ts'
 import { sseResponse } from '../../test/sse.ts'
@@ -32,10 +32,13 @@ test('short answers show rubric feedback, the topic summary and the decision', a
 
   const feedback = await screen.findByRole('region', { name: 'Feedback for question 3' })
   expect(feedback).toHaveTextContent('Not quite · 50%')
-  expect(feedback).toHaveTextContent('Missing: Used later — Missing.')
+  expect(feedback).toHaveTextContent('Missing: Used later (Missing.)')
+  expect(feedback.textContent).not.toContain('\u2014')
   expect(feedback).toHaveTextContent('Watch out: Thinks variables are copies of values')
   expect(feedback).toHaveTextContent('Hint: Think about using the value later.')
   expect(feedback).toHaveTextContent('Model answer:')
+  // The answered question is gone, so the result takes focus and is read out.
+  expect(screen.getByRole('heading', { name: 'Not quite · 50%' })).toHaveFocus()
 
   expect(screen.getByRole('region', { name: 'Topic complete' })).toHaveTextContent('Score 50% · Next review Nov 7, 2026')
   expect(screen.getByRole('region', { name: 'What next' })).toHaveTextContent('Up next: Conditionals (New topic)')
@@ -87,4 +90,34 @@ test('a finished session shows its reason from the snapshot', async () => {
   renderApp('/study/S1')
 
   expect(await screen.findByText(/That's a full session/)).toBeInTheDocument()
+})
+
+test('feedback and the question restored with the page leave focus alone', async () => {
+  server.use(http.get('/api/sessions/S1', () => HttpResponse.json(sessionView({
+    topic, lesson: 'Lesson.', feedback: [wrongShortFeedback], prompt: { ...mcqEvent, index: 2 }, needs_start: false,
+  }))))
+  renderApp('/study/S1')
+
+  expect(await screen.findByRole('region', { name: 'Feedback for question 3' })).toBeInTheDocument()
+  expect(screen.getByText('Question 3 of 3')).toBeInTheDocument()
+  expect(document.body).toHaveFocus()
+})
+
+test('after an answer the next question does not take focus from the feedback', async () => {
+  server.use(
+    http.get('/api/sessions/S1', () => HttpResponse.json(sessionView({
+      topic, lesson: 'Lesson.', prompt: shortEvent, needs_start: false,
+    }))),
+    http.post('/api/sessions/S1/advance', () => sseResponse([
+      { event: 'feedback', feedback: wrongShortFeedback },
+      { ...mcqEvent, index: 3, total: 4 },
+    ])),
+  )
+  const { user } = renderApp('/study/S1')
+
+  await user.type(await screen.findByLabelText('Your answer'), 'It names a value')
+  await user.click(screen.getByRole('button', { name: 'Submit answer' }))
+
+  expect(await screen.findByText('Question 4 of 4')).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Not quite · 50%' })).toHaveFocus()
 })

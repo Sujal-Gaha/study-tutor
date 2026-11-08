@@ -4,9 +4,16 @@ body {
   @apply bg-slate-50 text-slate-900 antialiased;
 }
 
+/* Model output can hold long URLs or identifiers with no break points; they must wrap on a phone. */
+.lesson { overflow-wrap: anywhere; }
+/* Preflight strips heading sizes and link styling, which made lesson structure and links invisible. */
 .lesson h1, .lesson h2, .lesson h3 {
   @apply mt-4 font-semibold text-slate-900;
 }
+.lesson h1 { @apply text-xl; }
+.lesson h2 { @apply text-lg; }
+.lesson h3 { @apply text-base; }
+.lesson a { @apply text-indigo-700 underline; }
 .lesson p { @apply my-2 leading-relaxed; }
 .lesson ul { @apply my-2 list-disc pl-6; }
 .lesson ol { @apply my-2 list-decimal pl-6; }

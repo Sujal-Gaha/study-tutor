@@ -18,7 +18,7 @@ export function LessonView({ lesson, streaming, sources }: LessonViewProps) {
       </div>
       {streaming && <p role="status" className="mt-3 text-sm text-slate-500">Writing your lesson…</p>}
       {sources.length > 0 && (
-        <div className="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-500">
+        <div className="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-500 wrap-anywhere">
           <p className="font-medium">Sources</p>
           <ol className="list-decimal pl-5">
             {sources.map((source) => (

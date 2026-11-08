@@ -39,6 +39,8 @@ test('lists, uploads and deletes study material', async () => {
   await user.click(within(list).getByRole('button', { name: 'Delete notes.md' }))
   await user.click(screen.getByRole('button', { name: 'Yes, delete' }))
   await expect.poll(() => within(list).queryByText('notes.md')).toBeNull()
+  // The row and its Delete button are gone, so focus lands on the list heading instead of the page.
+  expect(screen.getByRole('heading', { name: 'Your documents' })).toHaveFocus()
 })
 
 test('shows upload errors from the API', async () => {
@@ -55,4 +57,34 @@ test('shows upload errors from the API', async () => {
   await user.click(screen.getByRole('button', { name: 'Upload' }))
 
   expect(await screen.findByRole('alert')).toHaveTextContent('Unsupported file type')
+  expect(screen.getByLabelText('Choose a file')).toHaveAccessibleDescription(
+    'PDF, Markdown or plain text. Unsupported file type. Upload a .pdf, .md or .txt file.',
+  )
+})
+
+test('an empty list says how to add the first document', async () => {
+  server.use(http.get('/api/documents', () => HttpResponse.json([])))
+  renderApp('/documents')
+
+  expect(await screen.findByText('No study material yet. Upload a file above to add your first document.')).toBeInTheDocument()
+  expect(screen.getByLabelText('Choose a file')).toHaveAccessibleDescription('PDF, Markdown or plain text.')
+})
+
+test('a failed load can be retried', async () => {
+  let calls = 0
+  server.use(http.get('/api/documents', () => {
+    calls += 1
+    return calls === 1
+      ? HttpResponse.json({ detail: 'The server could not list documents.', code: 'internal_error' }, { status: 500 })
+      : HttpResponse.json([notes])
+  }))
+  const { user } = renderApp('/documents')
+
+  const alert = await screen.findByRole('alert')
+  expect(alert).toHaveTextContent('Could not load your study material')
+  expect(alert).toHaveTextContent('The server could not list documents.')
+  await user.click(within(alert).getByRole('button', { name: 'Try again' }))
+
+  expect(await screen.findByRole('list', { name: 'Your documents' })).toHaveTextContent('notes.md')
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
