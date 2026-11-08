@@ -17,5 +17,6 @@ async def delete_account(
     if not await run_in_threadpool(verify_password, body.password, learner.password_hash):
         raise InvalidInputError("Password is incorrect.")
     await services.tutor.delete_threads(learner.id)
+    await services.materials.delete_learner(learner.id)
     await services.learners.delete(learner.id)
     clear_session_cookie(response, services.settings)

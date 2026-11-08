@@ -1,17 +1,24 @@
 from conftest import FixedClock, create_profile, login, signup
 from fastapi.testclient import TestClient
+from langchain_core.embeddings import DeterministicFakeEmbedding
 from sse import parse_sse
 
 from study_tutor.api.app import create_app
 from study_tutor.config import Settings
+from study_tutor.documents.store import ChromaMaterialStore
 from study_tutor.llm.fake import FakeCourse, FakeTutorModel
 
 
 def test_restart_preserves_pending_question(
     settings: Settings, clock: FixedClock, tiny_course: FakeCourse
 ) -> None:
+    def materials() -> ChromaMaterialStore:
+        return ChromaMaterialStore(settings.chroma_path, DeterministicFakeEmbedding(size=32))
+
     first_mcq = tiny_course.quiz.mcq[0]
-    with TestClient(create_app(settings, model=FakeTutorModel(tiny_course), clock=clock)) as client:
+    with TestClient(
+        create_app(settings, model=FakeTutorModel(tiny_course), clock=clock, materials=materials())
+    ) as client:
         signup(client)
         create_profile(client)
         session_id = client.post("/api/sessions").json()["session_id"]
@@ -22,7 +29,9 @@ def test_restart_preserves_pending_question(
         )
         before = client.get(f"/api/sessions/{session_id}").json()
 
-    with TestClient(create_app(settings, model=FakeTutorModel(tiny_course), clock=clock)) as client:
+    with TestClient(
+        create_app(settings, model=FakeTutorModel(tiny_course), clock=clock, materials=materials())
+    ) as client:
         login(client)
         after = client.get(f"/api/sessions/{session_id}").json()
         response = client.post(

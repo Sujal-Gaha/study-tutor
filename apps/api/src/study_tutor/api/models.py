@@ -4,6 +4,7 @@ from typing import Annotated, Self
 
 from pydantic import BaseModel, Field, StringConstraints, field_validator
 
+from study_tutor.db.documents import DocumentRecord
 from study_tutor.db.profiles import Profile
 from study_tutor.tutor.schemas import OutputModel, TopicReason
 
@@ -102,3 +103,21 @@ class SessionStartOut(OutputModel):
 
 class DeleteAccountIn(BaseModel):
     password: str = Field(min_length=1, max_length=72)
+
+
+class DocumentOut(OutputModel):
+    id: str
+    filename: str
+    size_bytes: int
+    chunk_count: int
+    created_at: str
+
+    @classmethod
+    def from_record(cls, record: DocumentRecord) -> Self:
+        return cls(
+            id=record.id,
+            filename=record.filename,
+            size_bytes=record.size_bytes,
+            chunk_count=record.chunk_count,
+            created_at=record.created_at,
+        )

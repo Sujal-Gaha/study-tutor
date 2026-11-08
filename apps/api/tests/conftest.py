@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from langchain_core.embeddings import DeterministicFakeEmbedding
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from pydantic import SecretStr
@@ -19,6 +20,7 @@ from study_tutor.db.learners import Learner, LearnerRepo
 from study_tutor.db.profiles import ProfileRepo
 from study_tutor.db.progress import ProgressRepo
 from study_tutor.db.sessions import SessionRepo
+from study_tutor.documents.store import ChromaMaterialStore
 from study_tutor.llm.fake import FakeCourse, FakeTutorModel
 from study_tutor.tutor.graph import TutorGraph, compile_tutor_graph
 from study_tutor.tutor.nodes import TutorContext
@@ -57,8 +59,15 @@ def clock() -> FixedClock:
 
 
 @pytest.fixture
-def app(settings: Settings, fake_model: FakeTutorModel, clock: FixedClock) -> FastAPI:
-    return create_app(settings, model=fake_model, clock=clock)
+def materials(settings: Settings) -> ChromaMaterialStore:
+    return ChromaMaterialStore(settings.chroma_path, DeterministicFakeEmbedding(size=32))
+
+
+@pytest.fixture
+def app(
+    settings: Settings, fake_model: FakeTutorModel, clock: FixedClock, materials: ChromaMaterialStore
+) -> FastAPI:
+    return create_app(settings, model=fake_model, clock=clock, materials=materials)
 
 
 @pytest.fixture

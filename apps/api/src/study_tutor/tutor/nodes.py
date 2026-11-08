@@ -10,6 +10,7 @@ from study_tutor.clock import Clock
 from study_tutor.db.profiles import Profile, ProfileRepo
 from study_tutor.db.progress import ProgressRepo, QuestionScore, TopicProgress, TopicResult
 from study_tutor.db.sessions import SessionRepo
+from study_tutor.documents.store import MaterialStore
 from study_tutor.errors import ConflictError, InvalidInputError, LLMOutputError, NotFoundError
 from study_tutor.llm.protocol import TutorModel
 from study_tutor.tutor.events import (
@@ -43,6 +44,8 @@ from study_tutor.tutor.schemas import (
 )
 from study_tutor.tutor.state import NextTopic, TutorState
 
+SOURCES_PER_TOPIC = 3
+
 
 @dataclass(frozen=True)
 class TutorContext:
@@ -52,6 +55,7 @@ class TutorContext:
     sessions: SessionRepo
     clock: Clock
     max_topics_per_session: int
+    materials: MaterialStore | None = None
 
 
 async def _choose_topic(
@@ -111,8 +115,14 @@ async def pick_topic(state: TutorState, runtime: Runtime[TutorContext]) -> Tutor
 
 
 async def retrieve(state: TutorState, runtime: Runtime[TutorContext]) -> TutorState:
-    """Document grounding hook. Part 1 has no study material, so there are no sources."""
-    return {"sources": []}
+    ctx = runtime.context
+    if ctx.materials is None:
+        return {"sources": []}
+    topic = TopicContext.model_validate(state["topic"])
+    sources = await ctx.materials.search(
+        state["learner_id"], f"{topic.title}. {topic.summary}", k=SOURCES_PER_TOPIC
+    )
+    return {"sources": [source.model_dump(mode="json") for source in sources]}
 
 
 async def teach(state: TutorState, runtime: Runtime[TutorContext]) -> TutorState:

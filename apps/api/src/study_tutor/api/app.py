@@ -7,18 +7,21 @@ from pathlib import Path
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from langchain_ollama import OllamaEmbeddings
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 
 from study_tutor.api.app_state import Services
 from study_tutor.api.errors import ERROR_RESPONSES, register_error_handlers
-from study_tutor.api.routes import account, auth, health, profile, progress, sessions
+from study_tutor.api.routes import account, auth, documents, health, profile, progress, sessions
 from study_tutor.clock import Clock, utc_now
 from study_tutor.config import Settings, get_settings
 from study_tutor.db.database import Database
+from study_tutor.db.documents import DocumentRepo
 from study_tutor.db.learners import LearnerRepo
 from study_tutor.db.profiles import ProfileRepo
 from study_tutor.db.progress import ProgressRepo
 from study_tutor.db.sessions import SessionRepo
+from study_tutor.documents.store import ChromaMaterialStore, MaterialStore
 from study_tutor.llm.ollama import OllamaTutorModel
 from study_tutor.llm.protocol import TutorModel
 from study_tutor.logging_setup import configure_logging
@@ -28,11 +31,23 @@ from study_tutor.tutor.service import TutorService
 
 http_logger = logging.getLogger("study_tutor.http")
 
-ROUTERS = [health.router, auth.router, profile.router, progress.router, sessions.router, account.router]
+ROUTERS = [
+    health.router,
+    auth.router,
+    profile.router,
+    progress.router,
+    sessions.router,
+    account.router,
+    documents.router,
+]
 
 
 def create_app(
-    settings: Settings | None = None, *, model: TutorModel | None = None, clock: Clock = utc_now
+    settings: Settings | None = None,
+    *,
+    model: TutorModel | None = None,
+    clock: Clock = utc_now,
+    materials: MaterialStore | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
 
@@ -48,6 +63,11 @@ def create_app(
             )
             await saver.setup()  # adelete_thread() fails with "no such table" until the tables exist
             tutor_model = model or OllamaTutorModel(settings)
+            material_store = materials or ChromaMaterialStore(
+                settings.chroma_path,
+                OllamaEmbeddings(model=settings.embedding_model, base_url=settings.ollama_base_url),
+                embedding_model=settings.embedding_model,
+            )
             profiles = ProfileRepo(db, clock)
             progress = ProgressRepo(db, clock)
             sessions = SessionRepo(db, clock)
@@ -58,6 +78,7 @@ def create_app(
                 sessions=sessions,
                 clock=clock,
                 max_topics_per_session=settings.max_topics_per_session,
+                materials=material_store,
             )
             app.state.services = Services(
                 settings=settings,
@@ -66,6 +87,8 @@ def create_app(
                 profiles=profiles,
                 progress=progress,
                 sessions=sessions,
+                documents=DocumentRepo(db, clock),
+                materials=material_store,
                 model=tutor_model,
                 tutor=TutorService(graph=compile_tutor_graph(saver), context=context, checkpointer=saver),
             )
