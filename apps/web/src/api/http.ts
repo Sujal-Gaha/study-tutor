@@ -17,6 +17,10 @@ export function isUnauthorized(error: unknown): boolean {
   return error instanceof ApiError && error.status === 401
 }
 
+export function invalidResponse(status: number): ApiError {
+  return new ApiError(status, 'invalid_response', GENERIC_MESSAGE)
+}
+
 export function networkError(): ApiError {
   return new ApiError(0, 'network_error', NETWORK_MESSAGE)
 }
@@ -52,5 +56,9 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   }
   if (!response.ok) throw await toApiError(response)
   if (response.status === 204) return undefined as T
-  return (await response.json()) as T
+  try {
+    return (await response.json()) as T
+  } catch {
+    throw invalidResponse(response.status)
+  }
 }

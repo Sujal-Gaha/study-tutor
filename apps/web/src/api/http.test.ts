@@ -41,3 +41,31 @@ test('isUnauthorized', () => {
   expect(isUnauthorized(new ApiError(404, 'not_found', 'x'))).toBe(false)
   expect(isUnauthorized(new Error('x'))).toBe(false)
 })
+
+test('rejects with invalid_response when a 2xx body is not JSON', async () => {
+  server.use(http.get('/api/progress', () => new HttpResponse('', { status: 200 })))
+
+  await expect(apiFetch('/api/progress')).rejects.toMatchObject({
+    status: 200, code: 'invalid_response', message: 'Something went wrong. Please try again.',
+  })
+})
+
+test('sets a JSON content type for string bodies only', async () => {
+  const seen: Record<string, string | null> = {}
+  server.use(
+    http.post('/api/json', ({ request }) => {
+      seen.json = request.headers.get('content-type')
+      return HttpResponse.json({})
+    }),
+    http.post('/api/upload', ({ request }) => {
+      seen.form = request.headers.get('content-type')
+      return HttpResponse.json({})
+    }),
+  )
+
+  await apiFetch('/api/json', { method: 'POST', body: JSON.stringify({ a: 1 }) })
+  await apiFetch('/api/upload', { method: 'POST', body: new FormData() })
+
+  expect(seen.json).toBe('application/json')
+  expect(seen.form).toMatch(/^multipart\/form-data/)
+})
