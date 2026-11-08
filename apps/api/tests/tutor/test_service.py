@@ -69,6 +69,20 @@ async def test_start_or_resume_reuses_the_active_session(
     assert first.id == second.id
 
 
+async def test_concurrent_starts_share_one_active_session(
+    settings: Settings, clock: FixedClock, fake_model: FakeTutorModel
+) -> None:
+    learner = await learner_with_profile(settings, clock, fake_model)
+    async with open_service(settings, clock, fake_model) as service:
+        results = await asyncio.gather(*(service.start_or_resume(learner.id) for _ in range(5)))
+
+    assert len({session.id for session, _ in results}) == 1
+    assert sorted(resumed for _, resumed in results) == [False, True, True, True, True]
+    with closing(sqlite3.connect(settings.database_path)) as conn:
+        active = conn.execute("SELECT COUNT(*) FROM sessions WHERE status = 'active'").fetchone()
+    assert active == (1,)
+
+
 async def test_advance_streams_lesson_until_first_question(
     settings: Settings, clock: FixedClock, fake_model: FakeTutorModel
 ) -> None:

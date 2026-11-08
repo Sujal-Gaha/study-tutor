@@ -5,6 +5,7 @@ from study_tutor.db.database import Database
 from study_tutor.db.profiles import Profile, ProfileRepo
 from study_tutor.db.progress import ProgressRepo, QuestionScore, TopicResult
 from study_tutor.errors import NotFoundError
+from study_tutor.tutor.recommend import Recommendation, recommend_next, status_from_progress
 
 TOPICS = [("Variables", "Naming and storing values."), ("Loops", "Repeating work with for and while.")]
 
@@ -80,6 +81,29 @@ async def test_mastery_clears_old_misconceptions(db: Database, clock: FixedClock
 
     assert updated is not None and updated.mastered
     assert updated.misconceptions == ()
+
+
+async def test_mastery_follows_the_latest_score_not_the_best(db: Database, clock: FixedClock) -> None:
+    profile = await _profile(db, clock)
+    repo = ProgressRepo(db, clock)
+    mastered_topic, slipped_topic = profile.topics[0].id, profile.topics[1].id
+    perfect, failed = (1.0, 1.0, 1.0), (0.0, 0.0, 0.0)
+    await repo.record_topic_result(profile.learner_id, _result(mastered_topic, "S1", perfect, ()))
+    await repo.record_topic_result(profile.learner_id, _result(slipped_topic, "S1", perfect, ()))
+
+    slipped = await repo.record_topic_result(
+        profile.learner_id, _result(slipped_topic, "S2", failed, ("Confuses for and while",))
+    )
+
+    assert slipped is not None
+    assert (slipped.last_score, slipped.best_score, slipped.mastered) == (0.0, 1.0, False)
+    assert slipped.misconceptions == ("Confuses for and while",)
+    topics = await repo.list_topics(profile.learner_id)
+    recommendation = recommend_next([status_from_progress(t) for t in topics], clock())
+    assert recommendation == Recommendation(slipped_topic, "reinforce")
+
+    recovered = await repo.record_topic_result(profile.learner_id, _result(slipped_topic, "S3", perfect, ()))
+    assert recovered is not None and recovered.mastered and recovered.misconceptions == ()
 
 
 async def test_misconceptions_are_deduplicated_and_capped(db: Database, clock: FixedClock) -> None:

@@ -130,7 +130,7 @@ class ProgressRepo:
                 (
                     score,
                     best,
-                    int(best >= MASTERY_THRESHOLD),
+                    int(score >= MASTERY_THRESHOLD),  # latest score, so a later slip makes it eligible again
                     review.easiness,
                     review.repetitions,
                     review.interval_days,

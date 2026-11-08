@@ -10,6 +10,16 @@ def test_quality_from_score(score: float, quality: int) -> None:
     assert quality_from_score(score) == quality
 
 
+@pytest.mark.parametrize(("score", "quality"), [(0.5, 3), (0.3, 2), (0.7, 4), (0.1, 1), (0.9, 5)])
+def test_quality_rounds_halves_up(score: float, quality: int) -> None:
+    assert quality_from_score(score) == quality
+
+
+def test_half_marks_pass_like_anything_above_them() -> None:
+    assert next_review(ReviewState(), 0.5).repetitions == 1
+    assert next_review(ReviewState(), 0.51).repetitions == 1
+
+
 def test_perfect_scores_grow_the_interval() -> None:
     first = next_review(ReviewState(), 1.0)
     second = next_review(first, 1.0)

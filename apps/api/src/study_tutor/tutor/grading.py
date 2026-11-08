@@ -1,3 +1,4 @@
+import re
 from collections.abc import Sequence
 
 from study_tutor.errors import LLMOutputError
@@ -12,6 +13,13 @@ from study_tutor.tutor.schemas import (
 )
 
 PASS_THRESHOLD = 0.7
+
+# Small models fill the field with a "nothing here" marker instead of leaving it empty.
+_NO_MISCONCEPTION = re.compile(
+    r"(none|n/?a|null|nil|not applicable|no( misconceptions?)?( (detected|found|identified))?"
+    r"|none (detected|found|identified))",
+    re.IGNORECASE,
+)
 
 
 def grade_mcq(index: int, question: MCQuestion, answer: MCAnswer) -> AnswerFeedback:
@@ -29,6 +37,14 @@ def grade_mcq(index: int, question: MCQuestion, answer: MCAnswer) -> AnswerFeedb
     )
 
 
+def _clean_misconception(text: str | None, score: float) -> str | None:
+    """Drop empty and placeholder text, and anything reported for a fully correct answer."""
+    if score >= 1.0 or not text:
+        return None
+    marker = text.strip().strip("\"'").rstrip(".!").strip()
+    return None if _NO_MISCONCEPTION.fullmatch(marker) else text
+
+
 def feedback_from_rubric(index: int, question: ShortAnswerQuestion, grade: RubricGrade) -> AnswerFeedback:
     if len(grade.criteria) != len(question.rubric):
         raise LLMOutputError("The tutor model graded against the wrong rubric. Please try again.")
@@ -43,7 +59,7 @@ def feedback_from_rubric(index: int, question: ShortAnswerQuestion, grade: Rubri
         score=score,
         correct=score >= PASS_THRESHOLD,
         explanation=grade.explanation,
-        misconception=grade.misconception or None,
+        misconception=_clean_misconception(grade.misconception, score),
         hint=grade.hint or None,
         criteria=criteria,
         correct_answer=question.reference_answer,

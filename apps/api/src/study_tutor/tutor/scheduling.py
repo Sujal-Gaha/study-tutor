@@ -1,5 +1,6 @@
 """SM-2 spaced repetition, applied per topic."""
 
+import math
 from dataclasses import dataclass
 
 MASTERY_THRESHOLD = 0.8
@@ -14,7 +15,8 @@ class ReviewState:
 
 
 def quality_from_score(score: float) -> int:
-    return round(min(max(score, 0.0), 1.0) * 5)
+    # Half up: round() goes to the even neighbour, which would make 0.5 a lapse while 0.51 passes.
+    return math.floor(min(max(score, 0.0), 1.0) * 5 + 0.5)
 
 
 def next_review(state: ReviewState, score: float) -> ReviewState:

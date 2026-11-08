@@ -128,6 +128,7 @@ async def test_continue_starts_the_topic_the_decision_promised(harness: TutorHar
     await harness.progress.record_topic_result(
         harness.learner_id, TopicResult(old_session.id, loops.topic_id, scores, ())
     )
+    await harness.sessions.mark_finished(harness.learner_id, old_session.id)
     session = await harness.sessions.create(harness.learner_id)
     graph_input: Any = {"learner_id": harness.learner_id, "session_id": session.id, "topics_done": []}
     _, state = await run(harness, graph_input, session.id)

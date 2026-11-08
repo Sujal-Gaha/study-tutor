@@ -122,10 +122,9 @@ class TutorService:
         self._ensure_not_resetting(learner_id)
         if await self._context.profiles.get(learner_id) is None:
             raise ConflictError("Create a study profile before starting a session.")
-        active = await self._context.sessions.get_active(learner_id)
-        if active is not None:
-            return active, True
-        return await self._context.sessions.create(learner_id), False
+        # One repo transaction, so concurrent calls cannot each see "no active session" and create one.
+        session, created = await self._context.sessions.get_or_create_active(learner_id)
+        return session, not created
 
     async def _pending(self, config: RunnableConfig) -> tuple[dict[str, Any], PromptEventModel | None]:
         snapshot = await self._graph.aget_state(config)
