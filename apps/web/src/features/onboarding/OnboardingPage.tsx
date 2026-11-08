@@ -47,10 +47,10 @@ export function OnboardingPage() {
   if (create.data) {
     return (
       <section className="flex flex-col gap-6">
-        <h1 className="text-2xl font-semibold">Your syllabus for {create.data.subject}</h1>
+        <h1 className="text-2xl font-semibold wrap-anywhere">Your syllabus for {create.data.subject}</h1>
         <ol aria-label="Syllabus" className="flex flex-col gap-3">
           {create.data.topics.map((topic) => (
-            <li key={topic.id} className="rounded-md border border-slate-200 bg-white p-4">
+            <li key={topic.id} className="rounded-md border border-slate-200 bg-white p-4 wrap-anywhere">
               <p className="font-medium">{topic.position + 1}. {topic.title}</p>
               <p className="text-sm text-slate-600">{topic.summary}</p>
             </li>
@@ -98,7 +98,7 @@ export function OnboardingPage() {
           </p>
         )}
         {create.isError && <Alert tone="error">{create.error.message}</Alert>}
-        <Button type="submit" loading={create.isPending}>Draft my syllabus</Button>
+        <Button type="submit" loading={create.isPending} loadingLabel="Drafting your syllabus…">Draft my syllabus</Button>
       </form>
     </section>
   )

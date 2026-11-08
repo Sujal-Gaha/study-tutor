@@ -87,4 +87,14 @@ test('a failed load can be retried', async () => {
 
   expect(await screen.findByRole('list', { name: 'Your documents' })).toHaveTextContent('notes.md')
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  // The Try again button left with the alert, so focus goes to the list heading instead of the page.
+  expect(screen.getByRole('heading', { name: 'Your documents' })).toHaveFocus()
+})
+
+test('documents loaded with the page leave focus alone', async () => {
+  server.use(http.get('/api/documents', () => HttpResponse.json([notes])))
+  renderApp('/documents')
+
+  expect(await screen.findByRole('list', { name: 'Your documents' })).toHaveTextContent('notes.md')
+  expect(screen.getByRole('heading', { name: 'Your documents' })).not.toHaveFocus()
 })

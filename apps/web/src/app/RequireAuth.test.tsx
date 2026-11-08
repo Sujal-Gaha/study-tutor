@@ -1,5 +1,5 @@
 import { screen, waitFor } from '@testing-library/react'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import { expect, test } from 'vitest'
 import { learner } from '../test/fixtures.ts'
 import { renderWithRoutes } from '../test/render.tsx'
@@ -86,4 +86,46 @@ test('goes to login when logout finds the session already gone', async () => {
   await user.click(screen.getByRole('button', { name: 'Log out' }))
 
   await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
+})
+
+test('says what is loading while the account is fetched', async () => {
+  server.use(http.get('/api/auth/me', async () => {
+    await delay('infinite')
+    return HttpResponse.json(learner)
+  }))
+
+  renderWithRoutes(tree, '/dashboard')
+
+  expect(await screen.findByText('Loading your account…')).toBeInTheDocument()
+})
+
+test('a successful retry moves focus to the main content', async () => {
+  let calls = 0
+  server.use(http.get('/api/auth/me', () => {
+    calls += 1
+    return calls === 1 ? HttpResponse.json({ detail: 'Down', code: 'x' }, { status: 503 }) : HttpResponse.json(learner)
+  }))
+  const { user } = renderWithRoutes(tree, '/dashboard')
+
+  await user.click(await screen.findByRole('button', { name: 'Try again' }))
+
+  expect(await screen.findByText('dashboard content')).toBeInTheDocument()
+  expect(screen.getByRole('main')).toHaveFocus()
+})
+
+test('the account loaded with the page leaves focus alone', async () => {
+  renderWithRoutes(tree, '/dashboard')
+
+  expect(await screen.findByText('dashboard content')).toBeInTheDocument()
+  expect(document.body).toHaveFocus()
+})
+
+test('a long model name wraps instead of widening the page', async () => {
+  const model = 'hf.co/' + 'm'.repeat(80) + ':Q4_K_M'
+  server.use(http.get('/api/health', () => HttpResponse.json({ status: 'ok', model })))
+  renderWithRoutes(tree, '/dashboard')
+
+  const footer = (await screen.findByText(`Model: ${model}`)).closest('footer')
+  expect(footer).toHaveClass('wrap-anywhere')
+  expect(footer).toHaveClass('px-4')
 })

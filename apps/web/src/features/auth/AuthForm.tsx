@@ -63,7 +63,9 @@ export function AuthForm({ mode }: AuthFormProps) {
           hint={isLogin ? undefined : '8 to 72 characters.'}
         />
         {submit.isError && <Alert tone="error">{submit.error.message}</Alert>}
-        <Button type="submit" loading={submit.isPending}>{isLogin ? 'Log in' : 'Create account'}</Button>
+        <Button type="submit" loading={submit.isPending} loadingLabel={isLogin ? 'Logging in…' : 'Creating your account…'}>
+          {isLogin ? 'Log in' : 'Create account'}
+        </Button>
       </form>
       <p className="text-sm text-slate-600">
         {isLogin ? 'New here? ' : 'Already have an account? '}

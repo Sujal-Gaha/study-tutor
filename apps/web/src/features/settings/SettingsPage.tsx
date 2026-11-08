@@ -70,6 +70,7 @@ export function SettingsPage() {
         open={dialog === 'reset'}
         title="Reset all progress?"
         confirmLabel="Yes, reset"
+        pendingLabel="Resetting progress…"
         pending={reset.isPending}
         onConfirm={() => reset.mutate('progress')}
         onCancel={close}
@@ -82,6 +83,7 @@ export function SettingsPage() {
         open={dialog === 'restart'}
         title="Start over with a new subject?"
         confirmLabel="Yes, start over"
+        pendingLabel="Starting over…"
         pending={reset.isPending}
         onConfirm={() => reset.mutate('all')}
         onCancel={close}
@@ -94,6 +96,7 @@ export function SettingsPage() {
         open={dialog === 'delete'}
         title="Delete your account?"
         confirmLabel="Delete forever"
+        pendingLabel="Deleting your account…"
         pending={remove.isPending}
         confirmDisabled={password.length === 0}
         onConfirm={() => remove.mutate()}

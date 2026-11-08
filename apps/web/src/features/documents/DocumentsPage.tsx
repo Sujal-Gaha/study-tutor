@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { api } from '../../api/client.ts'
 import type { DocumentOut } from '../../api/types.ts'
 import { queryKeys } from '../../app/queryKeys.ts'
@@ -20,6 +20,14 @@ export function DocumentsPage() {
   const listHeading = useRef<HTMLHeadingElement>(null)
   const documents = useQuery({ queryKey: queryKeys.documents, queryFn: api.listDocuments })
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.documents })
+  // Try again leaves with the error, so focus would fall to the page; the first load leaves focus alone.
+  const focusAfterRetry = useRef(false)
+  useEffect(() => {
+    if (documents.isSuccess && focusAfterRetry.current) {
+      focusAfterRetry.current = false
+      listHeading.current?.focus()
+    }
+  }, [documents.isSuccess])
 
   const upload = useMutation({
     mutationFn: (selected: File) => api.uploadDocument(selected),
@@ -78,13 +86,30 @@ export function DocumentsPage() {
       </form>
 
       <section aria-labelledby="documents-heading" className="flex flex-col gap-3">
-        <h2 id="documents-heading" ref={listHeading} tabIndex={-1} className="text-lg font-semibold">Your documents</h2>
+        <h2
+          id="documents-heading"
+          ref={listHeading}
+          tabIndex={-1}
+          className="text-lg font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+        >
+          Your documents
+        </h2>
         {documents.isPending && <p className="text-slate-600">Loading your study material…</p>}
         {documents.isError && (
           <Alert
             tone="error"
             title="Could not load your study material"
-            action={<Button variant="secondary" onClick={() => void documents.refetch()}>Try again</Button>}
+            action={
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  focusAfterRetry.current = true
+                  void documents.refetch()
+                }}
+              >
+                Try again
+              </Button>
+            }
           >
             {documents.error.message}
           </Alert>

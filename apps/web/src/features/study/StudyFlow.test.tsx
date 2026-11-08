@@ -121,3 +121,73 @@ test('after an answer the next question does not take focus from the feedback', 
   expect(await screen.findByText('Question 4 of 4')).toBeInTheDocument()
   expect(screen.getByRole('heading', { name: 'Not quite · 50%' })).toHaveFocus()
 })
+
+test('continue moves focus to the next topic heading', async () => {
+  server.use(
+    http.get('/api/sessions/S1', () => HttpResponse.json(sessionView({
+      topic, lesson: 'Old lesson.', prompt: decisionEvent, needs_start: false,
+    }))),
+    http.post('/api/sessions/S1/advance', () => sseResponse([
+      { event: 'topic_started', topic: { ...topic, topic_id: 'T2', title: 'Conditionals' }, sources: [] },
+      { event: 'lesson_delta', text: 'New lesson.' },
+      { ...shortEvent, index: 0 },
+    ])),
+  )
+  const { user } = renderApp('/study/S1')
+
+  // The topic heading restored with the page does not take focus on its own.
+  expect(await screen.findByRole('heading', { name: 'Variables' })).not.toHaveFocus()
+  await user.click(screen.getByRole('button', { name: 'Continue' }))
+
+  expect(await screen.findByRole('heading', { name: 'Conditionals' })).toHaveFocus()
+  // The new topic's first question streams in after the heading and leaves it in focus.
+  expect(await screen.findByText('Explain a variable.')).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Conditionals' })).toHaveFocus()
+})
+
+test('finish for now moves focus to the closing message', async () => {
+  server.use(
+    http.get('/api/sessions/S1', () => HttpResponse.json(sessionView({
+      topic, lesson: 'Lesson.', prompt: decisionEvent, needs_start: false,
+    }))),
+    http.post('/api/sessions/S1/advance', () =>
+      sseResponse([{ event: 'session_finished', reason: 'learner_finished' }])),
+  )
+  const { user } = renderApp('/study/S1')
+
+  await user.click(await screen.findByRole('button', { name: 'Finish for now' }))
+
+  expect(await screen.findByRole('heading', { name: /Your progress is saved/ })).toHaveFocus()
+})
+
+test('a session restored as finished leaves focus alone', async () => {
+  server.use(http.get('/api/sessions/S1', () => HttpResponse.json(sessionView({
+    status: 'finished', needs_start: false, finished_reason: 'session_limit',
+  }))))
+  renderApp('/study/S1')
+
+  expect(await screen.findByText(/That's a full session/)).toBeInTheDocument()
+  expect(document.body).toHaveFocus()
+})
+
+test('a successful try again moves focus to the restored topic heading', async () => {
+  let gets = 0
+  server.use(
+    http.get('/api/sessions/S1', () => {
+      gets += 1
+      return HttpResponse.json(sessionView({
+        topic, lesson: 'Lesson.', needs_start: false, prompt: gets === 1 ? shortEvent : decisionEvent,
+      }))
+    }),
+    http.post('/api/sessions/S1/advance', () =>
+      sseResponse([{ event: 'error', code: 'llm_unavailable', detail: 'Grading failed.' }])),
+  )
+  const { user } = renderApp('/study/S1')
+
+  await user.type(await screen.findByLabelText('Your answer'), 'It names a value')
+  await user.click(screen.getByRole('button', { name: 'Submit answer' }))
+  await user.click(await screen.findByRole('button', { name: 'Try again' }))
+
+  expect(await screen.findByRole('button', { name: 'Continue' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Variables' })).toHaveFocus()
+})

@@ -52,10 +52,15 @@ export function Layout() {
           </div>
         )}
       </header>
-      <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
+      {/* RequireAuth focuses this after Try again; the inset ring stays on screen at phone width. */}
+      <main
+        id="main"
+        tabIndex={-1}
+        className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo-600"
+      >
         <Outlet />
       </main>
-      <footer className="py-4 text-center text-xs text-slate-500">
+      <footer className="px-4 py-4 text-center text-xs text-slate-500 wrap-anywhere">
         {health.data ? `Model: ${health.data.model}` : null}
       </footer>
     </div>

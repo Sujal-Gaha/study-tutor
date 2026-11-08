@@ -1,5 +1,5 @@
 import { screen, waitFor } from '@testing-library/react'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import { expect, test } from 'vitest'
 import { learner, profile } from '../../test/fixtures.ts'
 import { renderApp } from '../../test/render.tsx'
@@ -58,4 +58,36 @@ test('keeps the form and explains model errors', async () => {
 test('learners with a profile go to the dashboard', async () => {
   const { router } = renderApp('/onboarding')
   await waitFor(() => expect(router.state.location.pathname).toBe('/dashboard'))
+})
+
+test('a long unbroken subject and topic titles wrap instead of widening the page', async () => {
+  // The subject is learner input of up to 100 characters with no guaranteed break points.
+  const subject = 'x'.repeat(100)
+  const title = 'y'.repeat(100)
+  server.use(noProfile, http.put('/api/profile', () => HttpResponse.json({
+    ...profile, subject, topics: [{ ...profile.topics[0]!, title }],
+  })))
+  const { user } = renderApp('/onboarding')
+
+  await user.type(await screen.findByLabelText('Subject'), subject)
+  await user.type(screen.getByLabelText('Your goals'), 'Automate small tasks')
+  await user.click(screen.getByRole('button', { name: 'Draft my syllabus' }))
+
+  expect(await screen.findByRole('heading', { name: `Your syllabus for ${subject}` })).toHaveClass('wrap-anywhere')
+  expect(screen.getByRole('listitem')).toHaveClass('wrap-anywhere')
+  expect(screen.getByRole('listitem')).toHaveTextContent(title)
+})
+
+test('the submit button says what it is doing while the syllabus is drafted', async () => {
+  server.use(noProfile, http.put('/api/profile', async () => {
+    await delay('infinite')
+    return HttpResponse.json(profile)
+  }))
+  const { user } = renderApp('/onboarding')
+
+  await user.type(await screen.findByLabelText('Subject'), 'Python')
+  await user.type(screen.getByLabelText('Your goals'), 'Automate small tasks')
+  await user.click(screen.getByRole('button', { name: 'Draft my syllabus' }))
+
+  expect(await screen.findByRole('button', { name: 'Drafting your syllabus…' })).toBeDisabled()
 })
