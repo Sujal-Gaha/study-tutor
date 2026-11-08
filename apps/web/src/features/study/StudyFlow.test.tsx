@@ -1,0 +1,88 @@
+import { screen } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
+import { expect, test } from 'vitest'
+import { decisionEvent, sessionView, shortEvent, topic, wrongShortFeedback } from '../../test/fixtures.ts'
+import { renderApp } from '../../test/render.tsx'
+import { server } from '../../test/server.ts'
+import { sseResponse } from '../../test/sse.ts'
+
+const atShortQuestion = http.get('/api/sessions/S1', () => HttpResponse.json(sessionView({
+  topic, lesson: 'Lesson.', prompt: shortEvent, needs_start: false,
+})))
+
+test('short answers show rubric feedback, the topic summary and the decision', async () => {
+  server.use(atShortQuestion, http.post('/api/sessions/S1/advance', async ({ request }) => {
+    expect(await request.json()).toEqual({ kind: 'answer', answer: { kind: 'short', text: 'It names a value' } })
+    return sseResponse([
+      { event: 'feedback', feedback: wrongShortFeedback },
+      { event: 'topic_complete', topic_id: 'T1', title: 'Variables', score: 0.5, mastered: false,
+        next_review_at: '2026-11-07T12:00:00+00:00', misconceptions: ['Thinks variables are copies of values'] },
+      decisionEvent,
+    ])
+  }))
+  const { user } = renderApp('/study/S1')
+
+  expect(await screen.findByText('Names a value')).toBeInTheDocument()
+  const submit = screen.getByRole('button', { name: 'Submit answer' })
+  expect(submit).toBeDisabled()
+  await user.type(screen.getByLabelText('Your answer'), '  It names a value  ')
+  await user.click(submit)
+
+  const feedback = await screen.findByRole('region', { name: 'Feedback for question 3' })
+  expect(feedback).toHaveTextContent('Not quite · 50%')
+  expect(feedback).toHaveTextContent('Missing: Used later — Missing.')
+  expect(feedback).toHaveTextContent('Watch out: Thinks variables are copies of values')
+  expect(feedback).toHaveTextContent('Hint: Think about using the value later.')
+  expect(feedback).toHaveTextContent('Model answer:')
+
+  expect(screen.getByRole('region', { name: 'Topic complete' })).toHaveTextContent('Score 50% · Next review Nov 7, 2026')
+  expect(screen.getByRole('region', { name: 'What next' })).toHaveTextContent('Up next: Conditionals (New topic)')
+})
+
+test('continuing streams the next topic', async () => {
+  server.use(
+    http.get('/api/sessions/S1', () => HttpResponse.json(sessionView({
+      topic, lesson: 'Old lesson.', prompt: decisionEvent, needs_start: false,
+    }))),
+    http.post('/api/sessions/S1/advance', async ({ request }) => {
+      expect(await request.json()).toEqual({ kind: 'decision', action: 'continue' })
+      return sseResponse([
+        { event: 'topic_started', topic: { ...topic, topic_id: 'T2', title: 'Conditionals' }, sources: [] },
+        { event: 'lesson_delta', text: 'New lesson.' },
+        { ...shortEvent, index: 0 },
+      ])
+    }),
+  )
+  const { user } = renderApp('/study/S1')
+
+  await user.click(await screen.findByRole('button', { name: 'Continue' }))
+
+  expect(await screen.findByRole('heading', { name: 'Conditionals' })).toBeInTheDocument()
+  expect(screen.getByText('New lesson.')).toBeInTheDocument()
+  expect(screen.queryByText('Old lesson.')).not.toBeInTheDocument()
+})
+
+test('finishing shows the closing message', async () => {
+  server.use(
+    http.get('/api/sessions/S1', () => HttpResponse.json(sessionView({
+      topic, lesson: 'Lesson.', prompt: decisionEvent, needs_start: false,
+    }))),
+    http.post('/api/sessions/S1/advance', () =>
+      sseResponse([{ event: 'session_finished', reason: 'learner_finished' }])),
+  )
+  const { user } = renderApp('/study/S1')
+
+  await user.click(await screen.findByRole('button', { name: 'Finish for now' }))
+
+  expect(await screen.findByText(/Your progress is saved/)).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Back to dashboard' })).toBeInTheDocument()
+})
+
+test('a finished session shows its reason from the snapshot', async () => {
+  server.use(http.get('/api/sessions/S1', () => HttpResponse.json(sessionView({
+    status: 'finished', needs_start: false, finished_reason: 'session_limit',
+  }))))
+  renderApp('/study/S1')
+
+  expect(await screen.findByText(/That's a full session/)).toBeInTheDocument()
+})

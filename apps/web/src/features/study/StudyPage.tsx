@@ -3,9 +3,12 @@ import type { TopicPublic } from '../../api/types.ts'
 import { Alert } from '../../components/ui/Alert.tsx'
 import { Button } from '../../components/ui/Button.tsx'
 import { REASON_LABELS } from '../../lib/labels.ts'
+import { DecisionPanel } from './DecisionPanel.tsx'
 import { FeedbackPanel } from './FeedbackPanel.tsx'
+import { FinishedPanel } from './FinishedPanel.tsx'
 import { LessonView } from './LessonView.tsx'
 import { QuestionCard } from './QuestionCard.tsx'
+import { TopicSummary } from './TopicSummary.tsx'
 import { useStudySession } from './useStudySession.ts'
 
 function TopicHeader({ topic }: { topic: TopicPublic }) {
@@ -40,7 +43,7 @@ export function StudyPage() {
       {state.topic && <TopicHeader topic={state.topic} />}
       <LessonView lesson={state.lesson} streaming={streamingLesson} sources={state.sources} />
       {state.feedback.map((feedback) => <FeedbackPanel key={feedback.question_index} feedback={feedback} />)}
-      {/* Task 24: topic summary */}
+      {state.completed && <TopicSummary result={state.completed} />}
       {state.error && (
         <Alert
           tone="error"
@@ -58,7 +61,14 @@ export function StudyPage() {
           onSubmit={(answer) => void send({ kind: 'answer', answer })}
         />
       )}
-      {/* Task 24: decision panel and finished panel */}
+      {state.prompt?.event === 'decision' && (
+        <DecisionPanel
+          prompt={state.prompt}
+          disabled={working}
+          onDecide={(action) => void send({ kind: 'decision', action })}
+        />
+      )}
+      {state.phase === 'finished' && <FinishedPanel reason={state.finishedReason} />}
       {working && !streamingLesson && (
         <p role="status" className="text-sm text-slate-500">The tutor is thinking…</p>
       )}
