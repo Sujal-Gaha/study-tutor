@@ -93,3 +93,12 @@ class ProgressOut(OutputModel):
     recommendation: RecommendationOut | None
     mastered_count: int
     total_topics: int
+
+
+class SessionStartOut(OutputModel):
+    session_id: str
+    resumed: bool
+
+
+class DeleteAccountIn(BaseModel):
+    password: str = Field(min_length=1, max_length=72)
