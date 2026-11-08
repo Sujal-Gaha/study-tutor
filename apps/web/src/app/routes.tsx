@@ -1,6 +1,7 @@
 import { Navigate, type RouteObject } from 'react-router'
 import { LoginPage } from '../features/auth/LoginPage.tsx'
 import { RegisterPage } from '../features/auth/RegisterPage.tsx'
+import { DashboardPage } from '../features/dashboard/DashboardPage.tsx'
 import { OnboardingPage } from '../features/onboarding/OnboardingPage.tsx'
 import { Layout } from './Layout.tsx'
 import { NotFoundPage } from './NotFoundPage.tsx'
@@ -16,6 +17,7 @@ export const routes: RouteObject[] = [
         element: <Layout />,
         children: [
           { index: true, element: <Navigate to="/dashboard" replace /> },
+          { path: '/dashboard', element: <DashboardPage /> },
           { path: '/onboarding', element: <OnboardingPage /> },
           // Protected pages (Tasks 22, 23, 25, 29 add theirs here).
         ],
