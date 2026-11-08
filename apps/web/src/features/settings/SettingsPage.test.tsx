@@ -78,3 +78,27 @@ test('login returns to the page the learner asked for', async () => {
   await waitFor(() => expect(router.state.location.pathname).toBe('/settings'))
   expect(await screen.findByRole('heading', { name: 'Settings' })).toBeInTheDocument()
 })
+
+const busy = { detail: 'A study request is still running. Wait for it to finish, then try again.', code: 'conflict' }
+
+test('reset shows why it was refused while a study request is running', async () => {
+  server.use(http.delete('/api/progress', () => HttpResponse.json(busy, { status: 409 })))
+  const { user } = renderApp('/settings')
+
+  await user.click(await screen.findByRole('button', { name: 'Reset progress' }))
+  await user.click(screen.getByRole('button', { name: 'Yes, reset' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(busy.detail)
+})
+
+test('delete account shows why it was refused while a study request is running', async () => {
+  server.use(http.delete('/api/account', () => HttpResponse.json(busy, { status: 409 })))
+  const { user, router } = renderApp('/settings')
+
+  await user.click(await screen.findByRole('button', { name: 'Delete account' }))
+  await user.type(screen.getByLabelText('Password'), 'correct horse')
+  await user.click(screen.getByRole('button', { name: 'Delete forever' }))
+
+  expect(await screen.findByText(busy.detail)).toBeInTheDocument()
+  expect(router.state.location.pathname).toBe('/settings')
+})
