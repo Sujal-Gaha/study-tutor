@@ -3,6 +3,7 @@ import { LoginPage } from '../features/auth/LoginPage.tsx'
 import { RegisterPage } from '../features/auth/RegisterPage.tsx'
 import { DashboardPage } from '../features/dashboard/DashboardPage.tsx'
 import { OnboardingPage } from '../features/onboarding/OnboardingPage.tsx'
+import { SettingsPage } from '../features/settings/SettingsPage.tsx'
 import { StudyPage } from '../features/study/StudyPage.tsx'
 import { Layout } from './Layout.tsx'
 import { NotFoundPage } from './NotFoundPage.tsx'
@@ -21,7 +22,7 @@ export const routes: RouteObject[] = [
           { path: '/dashboard', element: <DashboardPage /> },
           { path: '/onboarding', element: <OnboardingPage /> },
           { path: '/study/:sessionId', element: <StudyPage /> },
-          // Protected pages (Tasks 22, 23, 25, 29 add theirs here).
+          { path: '/settings', element: <SettingsPage /> },
         ],
       },
     ],
