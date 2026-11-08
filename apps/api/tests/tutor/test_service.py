@@ -1,8 +1,13 @@
+import asyncio
 import gc
+import sqlite3
 from collections.abc import AsyncIterator
+from contextlib import closing
+from typing import Any
 
 import pytest
 from conftest import FixedClock, make_learner, open_service
+from langchain_core.runnables import RunnableConfig
 
 from study_tutor.config import Settings
 from study_tutor.db.database import Database
@@ -36,7 +41,9 @@ async def learner_with_profile(
 
 
 def correct_mcq(model: FakeTutorModel, index: int) -> AnswerCommand:
-    return AnswerCommand(answer=MCAnswer(selected_index=model.course.quiz.mcq[index].correct_index))
+    return AnswerCommand(
+        question_index=index, answer=MCAnswer(selected_index=model.course.quiz.mcq[index].correct_index)
+    )
 
 
 async def test_start_requires_a_profile(
@@ -98,11 +105,15 @@ async def test_answer_when_decision_pending_is_conflict(
         session, _ = await service.start_or_resume(learner.id)
         await collect(await service.advance(learner.id, session.id, StartCommand()))
         with pytest.raises(InvalidInputError):
-            await service.advance(learner.id, session.id, AnswerCommand(answer=ShortAnswer(text="x")))
+            await service.advance(
+                learner.id, session.id, AnswerCommand(question_index=0, answer=ShortAnswer(text="x"))
+            )
         for index in range(2):
             await collect(await service.advance(learner.id, session.id, correct_mcq(fake_model, index)))
         events = await collect(
-            await service.advance(learner.id, session.id, AnswerCommand(answer=ShortAnswer(text="correct")))
+            await service.advance(
+                learner.id, session.id, AnswerCommand(question_index=2, answer=ShortAnswer(text="correct"))
+            )
         )
         assert isinstance(events[-1], DecisionEvent)
 
@@ -266,3 +277,126 @@ async def test_closing_a_partly_read_stream_twice_releases_the_session_once(
         events = await collect(await service.advance(learner.id, session.id, StartCommand()))
 
     assert isinstance(events[-1], QuestionEvent)
+
+
+async def test_stale_answer_index_is_a_conflict_and_is_not_graded(
+    settings: Settings, clock: FixedClock, fake_model: FakeTutorModel
+) -> None:
+    learner = await learner_with_profile(settings, clock, fake_model)
+    async with open_service(settings, clock, fake_model) as service:
+        session, _ = await service.start_or_resume(learner.id)
+        await collect(await service.advance(learner.id, session.id, StartCommand()))
+        await collect(await service.advance(learner.id, session.id, correct_mcq(fake_model, 0)))
+
+        with pytest.raises(ConflictError, match="different question"):
+            await service.advance(learner.id, session.id, correct_mcq(fake_model, 0))
+        view = await service.view(learner.id, session.id)
+        events = await collect(await service.advance(learner.id, session.id, correct_mcq(fake_model, 1)))
+
+    assert len(view.feedback) == 1
+    assert isinstance(view.prompt, QuestionEvent) and view.prompt.index == 1
+    assert events[0].event == "feedback"
+
+
+async def test_a_request_being_validated_already_holds_the_session(
+    settings: Settings, clock: FixedClock, fake_model: FakeTutorModel
+) -> None:
+    learner = await learner_with_profile(settings, clock, fake_model)
+    async with open_service(settings, clock, fake_model) as service:
+        session, _ = await service.start_or_resume(learner.id)
+        entered, proceed = asyncio.Event(), asyncio.Event()
+        original = service._pending
+        calls = 0
+
+        async def slow_pending(config: RunnableConfig) -> Any:
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                entered.set()
+                await proceed.wait()
+            return await original(config)
+
+        service._pending = slow_pending  # type: ignore[method-assign]
+        first = asyncio.create_task(service.advance(learner.id, session.id, StartCommand()))
+        await entered.wait()
+
+        with pytest.raises(ConflictError, match="already working"):
+            await service.advance(learner.id, session.id, StartCommand())
+        proceed.set()
+        await collect(await first)
+
+
+async def test_a_failed_validation_releases_the_session(
+    settings: Settings, clock: FixedClock, fake_model: FakeTutorModel
+) -> None:
+    learner = await learner_with_profile(settings, clock, fake_model)
+    async with open_service(settings, clock, fake_model) as service:
+        session, _ = await service.start_or_resume(learner.id)
+        with pytest.raises(ConflictError, match="not waiting for an answer"):
+            await service.advance(learner.id, session.id, correct_mcq(fake_model, 0))
+
+        events = await collect(await service.advance(learner.id, session.id, StartCommand()))
+
+    assert isinstance(events[-1], QuestionEvent)
+
+
+async def test_reset_is_refused_while_a_request_is_running(
+    settings: Settings, clock: FixedClock, fake_model: FakeTutorModel
+) -> None:
+    learner = await learner_with_profile(settings, clock, fake_model)
+    async with open_service(settings, clock, fake_model) as service:
+        session, _ = await service.start_or_resume(learner.id)
+        running = await service.advance(learner.id, session.id, StartCommand())
+
+        with pytest.raises(ConflictError, match="still running"):
+            async with service.exclusive(learner.id):
+                pytest.fail("exclusive access must not be granted")
+
+        await collect(running)
+        async with service.exclusive(learner.id):
+            pass
+
+
+async def test_advance_is_refused_while_a_reset_is_running(
+    settings: Settings, clock: FixedClock, fake_model: FakeTutorModel
+) -> None:
+    learner = await learner_with_profile(settings, clock, fake_model)
+    async with open_service(settings, clock, fake_model) as service:
+        session, _ = await service.start_or_resume(learner.id)
+        async with service.exclusive(learner.id):
+            with pytest.raises(ConflictError, match="being reset"):
+                await service.advance(learner.id, session.id, StartCommand())
+            with pytest.raises(ConflictError, match="being reset"):
+                await service.start_or_resume(learner.id)
+
+        events = await collect(await service.advance(learner.id, session.id, StartCommand()))
+
+    assert isinstance(events[-1], QuestionEvent)
+
+
+def checkpoint_threads(settings: Settings) -> set[str]:
+    with closing(sqlite3.connect(settings.checkpoint_path)) as conn:
+        found = {row[0] for row in conn.execute("SELECT thread_id FROM checkpoints")}
+        found |= {row[0] for row in conn.execute("SELECT thread_id FROM writes")}
+    return found
+
+
+async def test_delete_threads_sweeps_orphans_and_spares_other_learners(
+    settings: Settings, clock: FixedClock, fake_model: FakeTutorModel
+) -> None:
+    ada = await learner_with_profile(settings, clock, fake_model, "ada")
+    bob = await learner_with_profile(settings, clock, fake_model, "bob")
+    async with open_service(settings, clock, fake_model) as service:
+        ada_session, _ = await service.start_or_resume(ada.id)
+        bob_session, _ = await service.start_or_resume(bob.id)
+        await collect(await service.advance(ada.id, ada_session.id, StartCommand()))
+        await collect(await service.advance(bob.id, bob_session.id, StartCommand()))
+        # Ada's session row disappears while its checkpoints stay: the orphan a late stream leaves.
+        await service._context.sessions.delete_all(ada.id)
+        assert any(t.startswith(f"{ada.id}:") for t in checkpoint_threads(settings))
+
+        await service.delete_threads(ada.id)
+
+    threads = checkpoint_threads(settings)
+    assert not any(t.startswith(f"{ada.id}:") for t in threads)
+    assert f"{bob.id}:{bob_session.id}" in threads

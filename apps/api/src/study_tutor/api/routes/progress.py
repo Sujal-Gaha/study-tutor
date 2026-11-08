@@ -58,8 +58,9 @@ async def get_progress(learner: CurrentLearner, services: ServicesDep) -> Progre
 async def reset_progress(
     learner: CurrentLearner, services: ServicesDep, scope: Literal["progress", "all"] = "progress"
 ) -> None:
-    await services.tutor.delete_threads(learner.id)
-    await services.sessions.delete_all(learner.id)
-    await services.progress.reset(learner.id)
-    if scope == "all":
-        await services.profiles.delete(learner.id)
+    async with services.tutor.exclusive(learner.id):
+        await services.tutor.delete_threads(learner.id)
+        await services.sessions.delete_all(learner.id)
+        await services.progress.reset(learner.id)
+        if scope == "all":
+            await services.profiles.delete(learner.id)

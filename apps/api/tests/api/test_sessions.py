@@ -38,10 +38,18 @@ def test_full_topic_over_http(client: TestClient, fake_model: FakeTutorModel) ->
         events = advance(
             client,
             session_id,
-            {"kind": "answer", "answer": {"kind": "mcq", "selected_index": mcq.correct_index}},
+            {
+                "kind": "answer",
+                "question_index": index,
+                "answer": {"kind": "mcq", "selected_index": mcq.correct_index},
+            },
         )
         assert events[0]["event"] == "feedback" and events[0]["feedback"]["question_index"] == index
-    events = advance(client, session_id, {"kind": "answer", "answer": {"kind": "short", "text": "correct"}})
+    events = advance(
+        client,
+        session_id,
+        {"kind": "answer", "question_index": 2, "answer": {"kind": "short", "text": "correct"}},
+    )
     assert [e["event"] for e in events] == ["feedback", "topic_complete", "decision"]
 
     events = advance(client, session_id, {"kind": "decision", "action": "finish"})
@@ -75,14 +83,32 @@ def test_invalid_answers_are_rejected(client: TestClient) -> None:
 
     bad_index = client.post(
         f"/api/sessions/{session_id}/advance",
-        json={"kind": "answer", "answer": {"kind": "mcq", "selected_index": 9}},
+        json={"kind": "answer", "question_index": 0, "answer": {"kind": "mcq", "selected_index": 9}},
     )
     empty_text = client.post(
         f"/api/sessions/{session_id}/advance",
-        json={"kind": "answer", "answer": {"kind": "short", "text": "   "}},
+        json={"kind": "answer", "question_index": 0, "answer": {"kind": "short", "text": "   "}},
     )
 
     assert bad_index.status_code == empty_text.status_code == 422
+
+
+def test_a_stale_answer_is_a_conflict_and_is_not_graded(client: TestClient) -> None:
+    session_id = start(client)
+    advance(client, session_id, {"kind": "start"})
+    answer = {"kind": "mcq", "selected_index": 0}
+    advance(client, session_id, {"kind": "answer", "question_index": 0, "answer": answer})
+
+    stale = client.post(
+        f"/api/sessions/{session_id}/advance",
+        json={"kind": "answer", "question_index": 0, "answer": answer},
+    )
+    missing = client.post(f"/api/sessions/{session_id}/advance", json={"kind": "answer", "answer": answer})
+
+    assert stale.status_code == 409 and stale.json()["code"] == "conflict"
+    assert missing.status_code == 422
+    view = client.get(f"/api/sessions/{session_id}").json()
+    assert len(view["feedback"]) == 1 and view["prompt"]["index"] == 1
 
 
 def test_model_failure_streams_an_error_event(client: TestClient, fake_model: FakeTutorModel) -> None:

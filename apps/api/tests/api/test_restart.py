@@ -25,7 +25,11 @@ def test_restart_preserves_pending_question(
         client.post(f"/api/sessions/{session_id}/advance", json={"kind": "start"})
         client.post(
             f"/api/sessions/{session_id}/advance",
-            json={"kind": "answer", "answer": {"kind": "mcq", "selected_index": first_mcq.correct_index}},
+            json={
+                "kind": "answer",
+                "question_index": 0,
+                "answer": {"kind": "mcq", "selected_index": first_mcq.correct_index},
+            },
         )
         before = client.get(f"/api/sessions/{session_id}").json()
 
@@ -36,7 +40,7 @@ def test_restart_preserves_pending_question(
         after = client.get(f"/api/sessions/{session_id}").json()
         response = client.post(
             f"/api/sessions/{session_id}/advance",
-            json={"kind": "answer", "answer": {"kind": "mcq", "selected_index": 1}},
+            json={"kind": "answer", "question_index": 1, "answer": {"kind": "mcq", "selected_index": 1}},
         )
 
     assert after == before

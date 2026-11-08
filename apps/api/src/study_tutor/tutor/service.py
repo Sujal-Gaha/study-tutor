@@ -1,10 +1,12 @@
 import asyncio
 import logging
-from collections.abc import AsyncGenerator, Callable
+from collections.abc import AsyncGenerator, AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from typing import Any, Literal, cast
 
 from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.base import BaseCheckpointSaver
+from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from langgraph.types import Command, StreamPart
 
 from study_tutor.db.sessions import StudySession
@@ -100,6 +102,8 @@ class TutorService:
         self._context = context
         self._checkpointer = checkpointer
         self._locks: dict[str, asyncio.Lock] = {}
+        self._running: dict[str, int] = {}  # learner id -> advances holding a session lock
+        self._resetting: set[str] = set()
 
     @staticmethod
     def _config(learner_id: str, session_id: str) -> RunnableConfig:
@@ -115,6 +119,7 @@ class TutorService:
         return session
 
     async def start_or_resume(self, learner_id: str) -> tuple[StudySession, bool]:
+        self._ensure_not_resetting(learner_id)
         if await self._context.profiles.get(learner_id) is None:
             raise ConflictError("Create a study profile before starting a session.")
         active = await self._context.sessions.get_active(learner_id)
@@ -162,6 +167,8 @@ class TutorService:
         if isinstance(command, AnswerCommand):
             if not isinstance(prompt, QuestionEvent):
                 raise ConflictError("This session is not waiting for an answer right now.")
+            if command.question_index != prompt.index:
+                raise ConflictError("That answer is for a different question. Reload to see the current one.")
             if prompt.question.kind != command.answer.kind:
                 raise InvalidInputError("That answer does not match the question type.")
             return Command(resume=command.answer.model_dump(mode="json"))
@@ -176,14 +183,14 @@ class TutorService:
         command: StartCommand | AnswerCommand | DecisionCommand,
     ) -> AdvanceStream:
         session = await self._owned(learner_id, session_id)
-        if session.status == "finished":
-            raise ConflictError("This session has finished. Start a new one from your dashboard.")
-        config = self._config(learner_id, session_id)
-        graph_input = await self._graph_input(learner_id, session_id, config, command)
+        # Everything from here to the registration below is synchronous, so a reset cannot slip in
+        # between the checks and the moment this request counts as running.
+        self._ensure_not_resetting(learner_id)
         lock = self._locks.setdefault(session_id, asyncio.Lock())
         if lock.locked():
             raise ConflictError("This session is already working on a request. Wait for it to finish.")
         await lock.acquire()  # uncontended, so this cannot suspend between the check and the acquire
+        self._running[learner_id] = self._running.get(learner_id, 0) + 1
         released = False
 
         def release() -> None:
@@ -195,7 +202,18 @@ class TutorService:
             # advance() checks and acquires without awaiting, so nobody can be holding this lock now.
             if self._locks.get(session_id) is lock:
                 del self._locks[session_id]
+            self._running[learner_id] -= 1
+            if not self._running[learner_id]:
+                del self._running[learner_id]
 
+        try:
+            if session.status == "finished":
+                raise ConflictError("This session has finished. Start a new one from your dashboard.")
+            config = self._config(learner_id, session_id)
+            graph_input = await self._graph_input(learner_id, session_id, config, command)
+        except BaseException:
+            release()
+            raise
         events = self._run(release, graph_input, config, learner_id, session_id, command.kind)
         return AdvanceStream(events, release)
 
@@ -233,6 +251,42 @@ class TutorService:
         finally:
             release()
 
+    def _ensure_not_resetting(self, learner_id: str) -> None:
+        if learner_id in self._resetting:
+            raise ConflictError("Your study data is being reset. Try again in a moment.")
+
+    @asynccontextmanager
+    async def exclusive(self, learner_id: str) -> AsyncIterator[None]:
+        """Excludes this learner's advances while their data is reset or deleted.
+
+        Refuses (409) while any of their sessions is working: a run in flight would otherwise
+        re-record progress, and leave checkpoints behind, after the data was removed.
+        """
+        if self._running.get(learner_id):
+            raise ConflictError("A study request is still running. Wait for it to finish, then try again.")
+        self._ensure_not_resetting(learner_id)
+        self._resetting.add(learner_id)
+        try:
+            yield
+        finally:
+            self._resetting.discard(learner_id)
+
     async def delete_threads(self, learner_id: str) -> None:
-        for session_id in await self._context.sessions.list_ids(learner_id):
-            await self._checkpointer.adelete_thread(thread_id(learner_id, session_id))
+        """Removes every checkpoint of the learner by thread prefix, whether or not a session row survives."""
+        saver = self._checkpointer
+        if not isinstance(saver, AsyncSqliteSaver):
+            for session_id in await self._context.sessions.list_ids(learner_id):
+                await saver.adelete_thread(thread_id(learner_id, session_id))
+            return
+        prefix = thread_id(learner_id, "")
+        async with saver.lock:
+            tables = await (
+                await saver.conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
+            ).fetchall()
+            for (name,) in tables:
+                columns = await (await saver.conn.execute(f'PRAGMA table_info("{name}")')).fetchall()
+                if any(column[1] == "thread_id" for column in columns):
+                    await saver.conn.execute(
+                        f'DELETE FROM "{name}" WHERE substr(thread_id, 1, ?) = ?', (len(prefix), prefix)
+                    )
+            await saver.conn.commit()

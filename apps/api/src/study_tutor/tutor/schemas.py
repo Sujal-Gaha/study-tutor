@@ -128,6 +128,7 @@ class StartCommand(BaseModel):
 
 class AnswerCommand(BaseModel):
     kind: Literal["answer"] = "answer"
+    question_index: int = Field(ge=0)  # index of the question being answered, so a stale submit is refused
     answer: Answer
 
 

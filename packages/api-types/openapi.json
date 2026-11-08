@@ -1471,6 +1471,11 @@
             "title": "Kind",
             "default": "answer"
           },
+          "question_index": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Question Index"
+          },
           "answer": {
             "oneOf": [
               {
@@ -1492,6 +1497,7 @@
         },
         "type": "object",
         "required": [
+          "question_index",
           "answer"
         ],
         "title": "AnswerCommand"

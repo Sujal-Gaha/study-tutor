@@ -84,5 +84,8 @@ def test_answers_are_validated() -> None:
 
 
 def test_answer_command_parses_nested_answer() -> None:
-    command = AnswerCommand.model_validate({"kind": "answer", "answer": {"kind": "mcq", "selected_index": 1}})
+    command = AnswerCommand.model_validate(
+        {"kind": "answer", "question_index": 1, "answer": {"kind": "mcq", "selected_index": 1}}
+    )
+    assert command.question_index == 1
     assert command.answer == MCAnswer(selected_index=1)

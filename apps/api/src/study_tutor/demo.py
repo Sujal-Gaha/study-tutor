@@ -150,10 +150,14 @@ async def _answer_current(
         return
     if view.prompt.question.kind == "mcq":
         say(f"> Answer: option {script.mcq_choice}")
-        command = AnswerCommand(answer=MCAnswer(selected_index=script.mcq_choice))
+        command = AnswerCommand(
+            question_index=view.prompt.index, answer=MCAnswer(selected_index=script.mcq_choice)
+        )
     else:
         say(f"> Answer: {script.short_answer}")
-        command = AnswerCommand(answer=ShortAnswer(text=script.short_answer))
+        command = AnswerCommand(
+            question_index=view.prompt.index, answer=ShortAnswer(text=script.short_answer)
+        )
     await _drive(rt, learner_id, session_id, command, say, out)
 
 

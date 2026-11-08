@@ -239,6 +239,8 @@ export interface components {
              * @enum {string}
              */
             kind: "answer";
+            /** Question Index */
+            question_index: number;
             /** Answer */
             answer: components["schemas"]["MCAnswer"] | components["schemas"]["ShortAnswer"];
         };
