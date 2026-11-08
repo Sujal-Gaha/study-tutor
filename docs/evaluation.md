@@ -37,12 +37,12 @@ Run on 2026-11-08 on the same machine, with `nomic-embed-text` through Ollama, t
 | Topics | Count | Nearest passage | Topics that kept a passage at 0.45 |
 |---|---|---|---|
 | On-topic | 10 | 0.15 to 0.41 | 10 of 10 |
-| Related subject, not in the notes | 8 | 0.24 to 0.45 | 7 of 8 |
+| Related subject, not in the notes | 8 | 0.24 to 0.451 | 7 of 8 |
 | Unrelated | 6 | 0.39 to 0.55 | 3 of 6 |
 
 Reading the check:
 
-- 0.45 kept the relevant passage for every on-topic query, so it rarely drops material a lesson needs.
+- 0.45 kept the relevant passage for every on-topic query in both sets. The one related topic with nothing kept (0.451) asked about something the notes only mention in passing.
 - It does not reliably reject unrelated material. Relevant passages reached 0.41 and unrelated ones started at 0.39, so no single cutoff separates them. History topics also kept a third passage from a biology note at 0.43 to 0.45.
 - With the `search_query:` and `search_document:` prefixes that the model recommends, every distance dropped (on-topic up to 0.31, unrelated 0.30 to 0.43), so 0.45 would filter nothing. Adding the prefixes needs a new cutoff and a re-index of stored documents.
 - Embedding a 300-passage upload took 3.4 s with the model already loaded.
@@ -75,5 +75,5 @@ Reading the check:
 - Harden the lesson output. Post-process it to strip meta lines such as the word count, keep the character cap as a backstop, and add a live smoke test of lesson content against a real model, since the reasoning leak was invisible to the fake-LLM tests.
 - Make the demo informative with a real model. Wrap `draft_syllabus` in `track()` so it appears in the metrics, and have the demo read the generated questions and answer them (right MCQ option, a plausible short answer) so it can reach a passing score and exercise the mastery path.
 - Run the upload-then-lesson path live and record whether lessons cite the right passages.
-- Tune retrieval on a labelled set of 20 to 30 topics: keep only passages close to the best match as well as under the fixed cutoff, and tell the learner when none of their documents matched a topic.
+- Tune retrieval on a larger labelled set, with more subjects and documents than the 24 topics above: keep only passages close to the best match as well as under the fixed cutoff, and tell the learner when none of their documents matched a topic.
 - Production hardening (not exercised by this evaluation; listed in the README's known limitations): rate limiting on login, and a shared lock (for example in the database) instead of the in-memory per-session lock so more than one API process can run.

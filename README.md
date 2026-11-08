@@ -11,7 +11,7 @@ An AI study tutor that remembers each learner's progress across sessions. A lear
 - SM-2 spaced repetition and next-topic recommendation (due reviews, new topics, then weakest unmastered).
 - Sessions resume after a page reload or an API restart.
 - Reset progress, start over, or delete the account from Settings.
-- Document-grounded lessons: upload `.pdf`, `.md` or `.txt` study material and lessons cite the matching passages as sources.
+- Document-grounded lessons: upload `.pdf`, `.md` or `.txt` study material and lessons cite the closest passages from it as sources.
 
 ## Prerequisites
 
