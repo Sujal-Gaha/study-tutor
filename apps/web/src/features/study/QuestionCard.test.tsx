@@ -13,12 +13,15 @@ test('leaves focus on an element that already has it', () => {
   const feedbackHeading = document.createElement('h2')
   feedbackHeading.tabIndex = -1
   document.body.append(feedbackHeading)
-  feedbackHeading.focus()
+  try {
+    feedbackHeading.focus()
 
-  render(<QuestionCard prompt={mcqEvent} disabled={false} focusOnMount onSubmit={vi.fn()} />)
+    render(<QuestionCard prompt={mcqEvent} disabled={false} focusOnMount onSubmit={vi.fn()} />)
 
-  expect(feedbackHeading).toHaveFocus()
-  feedbackHeading.remove()
+    expect(feedbackHeading).toHaveFocus()
+  } finally {
+    feedbackHeading.remove()
+  }
 })
 
 test('does not take focus unless asked', () => {

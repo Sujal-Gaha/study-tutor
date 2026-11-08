@@ -69,3 +69,23 @@ test('logging in as another learner never shows the previous learner\'s cached d
   expect(await screen.findByRole('heading', { name: progress.subject })).toBeInTheDocument()
   expect(screen.queryByText('Learner A subject')).not.toBeInTheDocument()
 })
+
+test('registering as another learner never keeps the previous learner\'s cached data', async () => {
+  server.use(
+    anonymous,
+    http.post('/api/auth/register', () =>
+      HttpResponse.json({ ...learner, id: 'L2', username: 'grace', has_profile: false }, { status: 201 })),
+  )
+  const { user, router, queryClient } = renderApp('/register')
+  queryClient.setQueryData(queryKeys.progress, { ...progress, subject: 'Learner A subject' })
+  queryClient.setQueryData(queryKeys.documents, [])
+
+  await user.type(await screen.findByLabelText('Username'), 'grace')
+  await user.type(screen.getByLabelText('Password'), 'correct horse')
+  await user.click(screen.getByRole('button', { name: 'Create account' }))
+
+  await waitFor(() => expect(router.state.location.pathname).toBe('/onboarding'))
+  expect(queryClient.getQueryData(queryKeys.progress)).toBeUndefined()
+  expect(queryClient.getQueryData(queryKeys.documents)).toBeUndefined()
+  expect(queryClient.getQueryData(queryKeys.me)).toMatchObject({ id: 'L2' })
+})

@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/react'
 import { delay, http, HttpResponse } from 'msw'
 import { expect, test } from 'vitest'
-import { correctFeedback, mcqEvent, progress, sessionView, topic } from '../../test/fixtures.ts'
+import { correctFeedback, decisionEvent, mcqEvent, progress, sessionView, topic } from '../../test/fixtures.ts'
 import { renderApp } from '../../test/render.tsx'
 import { server } from '../../test/server.ts'
 import { sseResponse } from '../../test/sse.ts'
@@ -247,5 +247,60 @@ test('a failed refetch on retry shows the error and does not start an already st
   await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Could not load the session.'))
   expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
   expect(gets).toBe(2)
+  expect(posts).toBe(1)
+})
+
+test('an answer whose stream closes with no events offers try again, which shows the server question', async () => {
+  let posts = 0
+  let gets = 0
+  const nextQuestion = { ...mcqEvent, index: 1, question: { ...mcqEvent.question, prompt: 'Second question?' } }
+  server.use(
+    http.get('/api/sessions/S1', () => {
+      gets += 1
+      return HttpResponse.json(sessionView({
+        topic, lesson: 'A variable names a value.', needs_start: false,
+        ...(gets === 1 ? { prompt: mcqEvent } : { prompt: nextQuestion, feedback: [correctFeedback] }),
+      }))
+    }),
+    http.post('/api/sessions/S1/advance', () => {
+      posts += 1
+      return sseResponse([])
+    }),
+  )
+  const { user } = renderApp('/study/S1')
+
+  await user.click(await screen.findByRole('radio', { name: 'Stores 3' }))
+  await user.click(screen.getByRole('button', { name: 'Check answer' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('The connection closed before the tutor finished.')
+  expect(screen.queryByRole('button', { name: 'Check answer' })).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Try again' }))
+
+  expect(await screen.findByText('Second question?')).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(posts).toBe(1)
+})
+
+test('a decision whose stream closes with no events offers try again, which restores the decision', async () => {
+  let posts = 0
+  server.use(
+    http.get('/api/sessions/S1', () => HttpResponse.json(sessionView({
+      topic, lesson: 'A variable names a value.', prompt: decisionEvent, needs_start: false,
+    }))),
+    http.post('/api/sessions/S1/advance', () => {
+      posts += 1
+      return sseResponse([])
+    }),
+  )
+  const { user } = renderApp('/study/S1')
+
+  await user.click(await screen.findByRole('button', { name: 'Continue' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('The connection closed before the tutor finished.')
+  expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Try again' }))
+
+  expect(await screen.findByRole('button', { name: 'Continue' })).toBeEnabled()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   expect(posts).toBe(1)
 })
