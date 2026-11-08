@@ -1,0 +1,103 @@
+import { screen } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
+import { expect, test } from 'vitest'
+import { correctFeedback, mcqEvent, sessionView, topic } from '../../test/fixtures.ts'
+import { renderApp } from '../../test/render.tsx'
+import { server } from '../../test/server.ts'
+import { sseResponse } from '../../test/sse.ts'
+
+const lessonEvents = [
+  { event: 'topic_started' as const, topic, sources: [] },
+  { event: 'lesson_delta' as const, text: 'A **variable** names ' },
+  { event: 'lesson_delta' as const, text: 'a value.' },
+  mcqEvent,
+]
+
+test('streams the lesson and shows the first question', async () => {
+  server.use(
+    http.get('/api/sessions/S1', () => HttpResponse.json(sessionView())),
+    http.post('/api/sessions/S1/advance', () => sseResponse(lessonEvents)),
+  )
+  renderApp('/study/S1')
+
+  expect(await screen.findByText('What does count = 3 do?')).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Variables' })).toBeInTheDocument()
+  expect(screen.getByText('variable').tagName).toBe('STRONG')
+  expect(screen.getByText('Question 1 of 3')).toBeInTheDocument()
+})
+
+test('answering shows feedback and the next question', async () => {
+  const nextQuestion = { ...mcqEvent, index: 1, question: { ...mcqEvent.question, prompt: 'Second question?' } }
+  server.use(
+    http.get('/api/sessions/S1', () => HttpResponse.json(sessionView({
+      topic, lesson: 'A variable names a value.', prompt: mcqEvent, needs_start: false,
+    }))),
+    http.post('/api/sessions/S1/advance', async ({ request }) => {
+      expect(await request.json()).toEqual({ kind: 'answer', answer: { kind: 'mcq', selected_index: 0 } })
+      return sseResponse([{ event: 'feedback', feedback: correctFeedback }, nextQuestion])
+    }),
+  )
+  const { user } = renderApp('/study/S1')
+
+  const submit = await screen.findByRole('button', { name: 'Check answer' })
+  expect(submit).toBeDisabled()
+  await user.click(screen.getByRole('radio', { name: 'Stores 3' }))
+  await user.click(submit)
+
+  expect(await screen.findByText('Second question?')).toBeInTheDocument()
+  expect(screen.getByRole('region', { name: 'Feedback for question 1' })).toHaveTextContent('Correct · 100%')
+})
+
+test('restores a session from the snapshot', async () => {
+  server.use(http.get('/api/sessions/S1', () => HttpResponse.json(sessionView({
+    topic, lesson: 'Restored lesson text.', feedback: [correctFeedback],
+    prompt: { ...mcqEvent, index: 1 }, needs_start: false,
+  }))))
+  renderApp('/study/S1')
+
+  expect(await screen.findByText('Restored lesson text.')).toBeInTheDocument()
+  expect(screen.getByText('Question 2 of 3')).toBeInTheDocument()
+  expect(screen.getByRole('region', { name: 'Feedback for question 1' })).toBeInTheDocument()
+})
+
+test('shows a model error with a retry button', async () => {
+  let calls = 0
+  server.use(
+    http.get('/api/sessions/S1', () => HttpResponse.json(sessionView())),
+    http.post('/api/sessions/S1/advance', () => {
+      calls += 1
+      return calls === 1
+        ? sseResponse([{ event: 'error', code: 'llm_unavailable', detail: 'Check that Ollama is running.' }])
+        : sseResponse(lessonEvents)
+    }),
+  )
+  const { user } = renderApp('/study/S1')
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Check that Ollama is running.')
+  await user.click(screen.getByRole('button', { name: 'Try again' }))
+
+  expect(await screen.findByText('What does count = 3 do?')).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
+test('shows conflicts returned before the stream starts', async () => {
+  server.use(
+    http.get('/api/sessions/S1', () => HttpResponse.json(sessionView())),
+    http.post('/api/sessions/S1/advance', () => HttpResponse.json(
+      { detail: 'This session is already working on a request. Wait for it to finish.', code: 'conflict' },
+      { status: 409 },
+    )),
+  )
+  renderApp('/study/S1')
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('already working')
+})
+
+test('unknown sessions link back to the dashboard', async () => {
+  server.use(http.get('/api/sessions/S404', () =>
+    HttpResponse.json({ detail: 'Study session not found.', code: 'not_found' }, { status: 404 })))
+  renderApp('/study/S404')
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Study session not found.')
+  expect(screen.getByRole('link', { name: 'Back to dashboard' })).toBeInTheDocument()
+})
