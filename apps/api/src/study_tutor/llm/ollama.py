@@ -36,7 +36,8 @@ class OllamaTutorModel:
             model=settings.ollama_model,
             base_url=settings.ollama_base_url,
             temperature=0.3,
-            reasoning=False,
+            # qwen3 otherwise streams its reasoning into the content; with reasoning=True it is returned separately and we discard it (never logged).
+            reasoning=True,
             client_kwargs={"timeout": settings.llm_timeout_seconds},
         )
 

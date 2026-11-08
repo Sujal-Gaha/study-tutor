@@ -1,10 +1,13 @@
+from collections.abc import AsyncIterator
 from typing import Any
 
 import httpx
 import pytest
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
-from langchain_core.messages import AIMessage
+from langchain_core.messages import AIMessage, AIMessageChunk
+from langchain_core.outputs import ChatGenerationChunk
 from langchain_core.runnables import Runnable, RunnableLambda
+from langchain_ollama import ChatOllama
 
 from study_tutor.config import Settings
 from study_tutor.errors import LLMOutputError, LLMUnavailableError
@@ -42,6 +45,16 @@ class FailingStreamChatModel(GenericFakeChatModel):
     async def _astream(self, *args: Any, **kwargs: Any) -> Any:
         raise ConnectionError("connection refused")
         yield  # pragma: no cover  (makes this an async generator)
+
+
+class ReasoningStreamChatModel(GenericFakeChatModel):
+    """Streams chunks that carry a separate reasoning payload, like Ollama with reasoning=True."""
+
+    async def _astream(self, *args: Any, **kwargs: Any) -> AsyncIterator[ChatGenerationChunk]:
+        for piece in ("Loops ", "repeat."):
+            yield ChatGenerationChunk(
+                message=AIMessageChunk(content=piece, additional_kwargs={"reasoning_content": "secret plan"})
+            )
 
 
 def model(settings: Settings, *, structured: list[Any] | None = None, lesson: str = "") -> OllamaTutorModel:
@@ -130,6 +143,22 @@ async def test_stream_lesson_is_truncated(settings: Settings) -> None:
     text = "".join([chunk async for chunk in tutor.stream_lesson(lesson_request())])
 
     assert len(text) == MAX_LESSON_CHARS
+
+
+def test_default_chat_returns_reasoning_separately(settings: Settings) -> None:
+    tutor = OllamaTutorModel(settings)
+
+    assert isinstance(tutor._chat, ChatOllama)
+    assert tutor._chat.reasoning is True
+
+
+async def test_stream_lesson_never_yields_reasoning(settings: Settings) -> None:
+    tutor = OllamaTutorModel(settings, chat=ReasoningStreamChatModel(messages=iter([])))
+
+    text = "".join([chunk async for chunk in tutor.stream_lesson(lesson_request())])
+
+    assert text == "Loops repeat."
+    assert "secret plan" not in text
 
 
 async def test_stream_connection_error_maps_to_unavailable(settings: Settings) -> None:
