@@ -1,0 +1,107 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useRef, useState, type FormEvent } from 'react'
+import { api } from '../../api/client.ts'
+import type { DocumentOut } from '../../api/types.ts'
+import { queryKeys } from '../../app/queryKeys.ts'
+import { Alert } from '../../components/ui/Alert.tsx'
+import { Button } from '../../components/ui/Button.tsx'
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog.tsx'
+import { formatDate } from '../../lib/format.ts'
+
+function formatSize(bytes: number): string {
+  return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+export function DocumentsPage() {
+  const queryClient = useQueryClient()
+  const fileInput = useRef<HTMLInputElement>(null)
+  const [file, setFile] = useState<File | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<DocumentOut | null>(null)
+  const documents = useQuery({ queryKey: queryKeys.documents, queryFn: api.listDocuments })
+  const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.documents })
+
+  const upload = useMutation({
+    mutationFn: (selected: File) => api.uploadDocument(selected),
+    onSuccess: async () => {
+      setFile(null)
+      if (fileInput.current) fileInput.current.value = ''
+      await refresh()
+    },
+  })
+  const remove = useMutation({
+    mutationFn: (documentId: string) => api.deleteDocument(documentId),
+    onSuccess: async () => {
+      setPendingDelete(null)
+      await refresh()
+    },
+  })
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (file) upload.mutate(file)
+  }
+
+  return (
+    <div className="flex flex-col gap-8">
+      <div>
+        <h1 className="text-2xl font-semibold">Study material</h1>
+        <p className="mt-1 text-slate-600">
+          Upload notes or readings. New lessons and quizzes will draw on them and cite the parts they used.
+        </p>
+      </div>
+
+      <form onSubmit={onSubmit} className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-5">
+        <label htmlFor="document-file" className="text-sm font-medium">Choose a file</label>
+        <input
+          id="document-file"
+          ref={fileInput}
+          type="file"
+          accept=".pdf,.md,.txt"
+          onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+          className="text-sm"
+        />
+        <p className="text-xs text-slate-500">PDF, Markdown or plain text, up to 5 MB.</p>
+        {upload.isError && <Alert tone="error">{upload.error.message}</Alert>}
+        <div>
+          <Button type="submit" disabled={!file} loading={upload.isPending}>Upload</Button>
+        </div>
+      </form>
+
+      <section aria-labelledby="documents-heading" className="flex flex-col gap-3">
+        <h2 id="documents-heading" className="text-lg font-semibold">Your documents</h2>
+        {documents.isPending && <p className="text-slate-600">Loading…</p>}
+        {documents.isError && <Alert tone="error">{documents.error.message}</Alert>}
+        {documents.data?.length === 0 && <p className="text-slate-600">No study material yet.</p>}
+        {documents.data && documents.data.length > 0 && (
+          <ul aria-label="Your documents" className="flex flex-col gap-2">
+            {documents.data.map((doc) => (
+              <li key={doc.id} className="flex items-center justify-between gap-4 rounded-md border border-slate-200 bg-white p-4">
+                <div>
+                  <p className="font-medium">{doc.filename}</p>
+                  <p className="text-xs text-slate-500">
+                    {`${formatSize(doc.size_bytes)} · ${doc.chunk_count} sections · added ${formatDate(doc.created_at)}`}
+                  </p>
+                </div>
+                <Button variant="secondary" aria-label={`Delete ${doc.filename}`} onClick={() => setPendingDelete(doc)}>
+                  Delete
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        title={`Delete ${pendingDelete?.filename ?? 'document'}?`}
+        confirmLabel="Yes, delete"
+        pending={remove.isPending}
+        onConfirm={() => pendingDelete && remove.mutate(pendingDelete.id)}
+        onCancel={() => setPendingDelete(null)}
+      >
+        <p>Future lessons will no longer use this document.</p>
+        {remove.isError && <Alert tone="error">{remove.error.message}</Alert>}
+      </ConfirmDialog>
+    </div>
+  )
+}

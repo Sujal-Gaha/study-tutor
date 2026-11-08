@@ -1,5 +1,6 @@
 import { apiFetch } from './http.ts'
 import type {
+  DocumentOut,
   HealthResponse,
   LearnerOut,
   ProfileOut,
@@ -25,6 +26,14 @@ export const api = {
   resetProgress: (scope: 'progress' | 'all') =>
     apiFetch<void>(`/api/progress?scope=${scope}`, { method: 'DELETE' }),
   deleteAccount: (password: string) => apiFetch<void>('/api/account', { method: 'DELETE', ...json({ password }) }),
+  listDocuments: () => apiFetch<DocumentOut[]>('/api/documents'),
+  uploadDocument: (file: File) => {
+    const body = new FormData()
+    body.append('file', file)
+    return apiFetch<DocumentOut>('/api/documents', { method: 'POST', body })
+  },
+  deleteDocument: (documentId: string) =>
+    apiFetch<void>(`/api/documents/${encodeURIComponent(documentId)}`, { method: 'DELETE' }),
   startSession: () => apiFetch<SessionStartOut>('/api/sessions', { method: 'POST' }),
   getSession: (sessionId: string) => apiFetch<SessionView>(`/api/sessions/${encodeURIComponent(sessionId)}`),
 }

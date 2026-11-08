@@ -36,6 +36,7 @@ export function Layout() {
           <Link to="/dashboard" className="text-lg font-semibold text-slate-900">Study Tutor</Link>
           <nav aria-label="Main" className="flex gap-1">
             <NavLink to="/dashboard" className={navClass}>Dashboard</NavLink>
+            <NavLink to="/documents" className={navClass}>Study material</NavLink>
             <NavLink to="/settings" className={navClass}>Settings</NavLink>
           </nav>
           <div className="ml-auto flex items-center gap-3">
