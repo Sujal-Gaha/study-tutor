@@ -33,6 +33,11 @@ export type StudyAction =
   | { type: 'settled' }
   | { type: 'failed'; error: UiError }
 
+const STREAM_INCOMPLETE: UiError = {
+  code: 'stream_incomplete',
+  message: 'The connection closed before the tutor finished. Try again.',
+}
+
 export const initialStudyState: StudyState = {
   phase: 'loading',
   topic: null,
@@ -86,7 +91,11 @@ export function studyReducer(state: StudyState, action: StudyAction): StudyState
     case 'request':
       return { ...state, phase: 'working', error: null }
     case 'settled':
-      return state.phase === 'working' ? { ...state, phase: 'ready' } : state
+      if (state.phase !== 'working') return state
+      // Every complete run ends in a question, a decision, a finish or an error, so anything else means
+      // the connection dropped. Without this the learner would see a partial lesson and no way forward.
+      if (state.prompt === null && state.error === null) return { ...state, phase: 'ready', error: STREAM_INCOMPLETE }
+      return { ...state, phase: 'ready' }
     case 'failed':
       return {
         ...state,

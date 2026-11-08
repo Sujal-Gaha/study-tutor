@@ -59,6 +59,12 @@ export function useStudySession(sessionId: string) {
   const { refetch } = snapshot
   const retry = useCallback(async () => {
     const result = await refetch()
+    // A failed refetch still carries the previous data, which can be the pre-start snapshot: applying it
+    // would wipe the lesson and send start to a session that already started.
+    if (result.isError) {
+      dispatch({ type: 'failed', error: toUiError(result.error) })
+      return
+    }
     if (!result.data) return
     dispatch({ type: 'snapshot', view: result.data })
     if (result.data.needs_start) await send({ kind: 'start' })
@@ -66,7 +72,8 @@ export function useStudySession(sessionId: string) {
 
   return {
     state,
-    snapshotError: snapshot.error,
+    // A failed refetch keeps the old data; that is reported through state.error so the lesson stays on screen.
+    snapshotError: snapshot.data ? null : snapshot.error,
     snapshotPending: snapshot.isPending,
     send,
     retry,

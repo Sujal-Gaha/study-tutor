@@ -1,7 +1,8 @@
 import { screen, waitFor } from '@testing-library/react'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import { expect, test } from 'vitest'
-import { learner } from '../../test/fixtures.ts'
+import { queryKeys } from '../../app/queryKeys.ts'
+import { learner, progress } from '../../test/fixtures.ts'
 import { renderApp } from '../../test/render.tsx'
 import { server } from '../../test/server.ts'
 
@@ -44,4 +45,27 @@ test('shows the API message when login fails', async () => {
   await user.click(screen.getByRole('button', { name: 'Log in' }))
 
   expect(await screen.findByRole('alert')).toHaveTextContent('Incorrect username or password.')
+})
+
+test('logging in as another learner never shows the previous learner\'s cached data', async () => {
+  server.use(
+    anonymous,
+    http.post('/api/auth/login', () => HttpResponse.json({ ...learner, id: 'L2', username: 'grace' })),
+    http.get('/api/progress', async () => {
+      await delay(100)
+      return HttpResponse.json(progress)
+    }),
+  )
+  const { user, router, queryClient } = renderApp('/login')
+  // What an expired cookie leaves behind: the previous learner's data, with the session already gone.
+  queryClient.setQueryData(queryKeys.progress, { ...progress, subject: 'Learner A subject' })
+
+  await user.type(await screen.findByLabelText('Username'), 'grace')
+  await user.type(screen.getByLabelText('Password'), 'correct horse')
+  await user.click(screen.getByRole('button', { name: 'Log in' }))
+
+  await waitFor(() => expect(router.state.location.pathname).toBe('/dashboard'))
+  expect(screen.queryByText('Learner A subject')).not.toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: progress.subject })).toBeInTheDocument()
+  expect(screen.queryByText('Learner A subject')).not.toBeInTheDocument()
 })

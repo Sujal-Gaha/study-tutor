@@ -50,3 +50,25 @@ test('a rejected request drops the stale question too', () => {
   state = studyReducer(state, { type: 'failed', error: { code: 'conflict', message: 'Stale.' } })
   expect(state).toMatchObject({ prompt: null, error: { code: 'conflict' } })
 })
+
+test('a stream that settles without a question, decision, finish or error surfaces an error', () => {
+  let state = studyReducer(initialStudyState, { type: 'request' })
+  state = studyReducer(state, { type: 'event', event: { event: 'topic_started', topic, sources: [] } })
+  state = studyReducer(state, { type: 'event', event: { event: 'lesson_delta', text: 'A variable' } })
+  state = studyReducer(state, { type: 'settled' })
+
+  expect(state).toMatchObject({
+    phase: 'ready',
+    lesson: 'A variable',
+    prompt: null,
+    error: { code: 'stream_incomplete', message: 'The connection closed before the tutor finished. Try again.' },
+  })
+})
+
+test('settling keeps the error that already explains why a stream stopped', () => {
+  let state = studyReducer(initialStudyState, { type: 'request' })
+  state = studyReducer(state, { type: 'failed', error: { code: 'network_error', message: 'Offline.' } })
+  state = studyReducer(state, { type: 'settled' })
+
+  expect(state.error).toEqual({ code: 'network_error', message: 'Offline.' })
+})

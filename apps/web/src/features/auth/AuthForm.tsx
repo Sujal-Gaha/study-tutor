@@ -25,6 +25,8 @@ export function AuthForm({ mode }: AuthFormProps) {
     mutationFn: () =>
       mode === 'login' ? api.login(username.trim(), password) : api.register(username.trim(), password),
     onSuccess: (learner) => {
+      // A 401 only nulls `me`, so progress, documents and profile of the previous learner can still be cached.
+      queryClient.removeQueries()
       queryClient.setQueryData(queryKeys.me, learner)
       void navigate(learner.has_profile ? (from ?? '/dashboard') : '/onboarding', { replace: true })
     },
@@ -65,7 +67,7 @@ export function AuthForm({ mode }: AuthFormProps) {
       </form>
       <p className="text-sm text-slate-600">
         {isLogin ? 'New here? ' : 'Already have an account? '}
-        <Link to={isLogin ? '/register' : '/login'} state={location.state} className="text-indigo-700 underline">
+        <Link to={isLogin ? '/register' : '/login'} state={location.state} className="inline-flex min-h-11 items-center text-indigo-700 underline">
           {isLogin ? 'Create an account' : 'Log in'}
         </Link>
       </p>

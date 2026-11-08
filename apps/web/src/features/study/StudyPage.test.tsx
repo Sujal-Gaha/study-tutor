@@ -176,3 +176,76 @@ test('shows that the tutor is working while an answer is graded', async () => {
   expect(await screen.findByText('The tutor is thinking…')).toBeInTheDocument()
   expect(await screen.findByRole('region', { name: 'Feedback for question 1' })).toBeInTheDocument()
 })
+
+test('a stream that ends before the question offers try again, which resumes the session', async () => {
+  let posts = 0
+  server.use(
+    http.get('/api/sessions/S1', () => HttpResponse.json(sessionView())),
+    http.post('/api/sessions/S1/advance', () => {
+      posts += 1
+      return posts === 1
+        ? sseResponse([lessonEvents[0]!, lessonEvents[1]!])
+        : sseResponse(lessonEvents)
+    }),
+  )
+  const { user } = renderApp('/study/S1')
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('The connection closed before the tutor finished.')
+  expect(screen.getByText('variable')).toBeInTheDocument()
+
+  await user.click(screen.getByRole('button', { name: 'Try again' }))
+
+  expect(await screen.findByText('What does count = 3 do?')).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(posts).toBe(2)
+})
+
+test('after a disconnect the question the server reached in the meantime is shown without starting again', async () => {
+  let posts = 0
+  let gets = 0
+  server.use(
+    http.get('/api/sessions/S1', () => {
+      gets += 1
+      return HttpResponse.json(gets === 1
+        ? sessionView()
+        : sessionView({ topic, lesson: 'A variable names a value.', prompt: mcqEvent, needs_start: false }))
+    }),
+    http.post('/api/sessions/S1/advance', () => {
+      posts += 1
+      return sseResponse([lessonEvents[0]!, lessonEvents[1]!])
+    }),
+  )
+  const { user } = renderApp('/study/S1')
+
+  await user.click(await screen.findByRole('button', { name: 'Try again' }))
+
+  expect(await screen.findByText('What does count = 3 do?')).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(posts).toBe(1)
+})
+
+test('a failed refetch on retry shows the error and does not start an already started session', async () => {
+  let posts = 0
+  let gets = 0
+  server.use(
+    http.get('/api/sessions/S1', () => {
+      gets += 1
+      return gets === 1
+        ? HttpResponse.json(sessionView())
+        : HttpResponse.json({ detail: 'Could not load the session.', code: 'internal_error' }, { status: 500 })
+    }),
+    http.post('/api/sessions/S1/advance', () => {
+      posts += 1
+      return sseResponse([lessonEvents[0]!, lessonEvents[1]!, { event: 'error', code: 'llm_unavailable', detail: 'Down.' }])
+    }),
+  )
+  const { user } = renderApp('/study/S1')
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Down.')
+  await user.click(screen.getByRole('button', { name: 'Try again' }))
+
+  await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Could not load the session.'))
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+  expect(gets).toBe(2)
+  expect(posts).toBe(1)
+})
