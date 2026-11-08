@@ -2,7 +2,7 @@
 
 ## Setup
 
-- Chat model: `qwen3:4b` through Ollama 0.35.1 (the only model used). The embedding model `nomic-embed-text` was not pulled, so document grounding was not run against a real model.
+- Chat model: `qwen3:4b` through Ollama 0.35.1 (the only model used). The embedding model `nomic-embed-text` was not pulled for the demo runs; it was used later only for the retrieval distance check below.
 - Machine: Intel Core i9-14900HX (24 cores, 32 threads), 15 GiB RAM, NVIDIA GeForce RTX 4060 Laptop GPU with 8 GiB VRAM. `ollama ps` showed the model fully on the GPU (100% GPU) with a 4096-token context.
 - Date: 2026-11-08.
 - Runs: the scripted demo (`python -m study_tutor.demo --verbose`) was run three times, each with a fresh temporary data directory. Each run drafts a syllabus, starts a session, answers the first question, simulates a restart, then finishes the topic. A fourth run of the same command, made earlier on the same machine, is shown separately below. The table covers the three main runs only.
@@ -24,8 +24,28 @@ Reading the table:
 - Of the nine `answer` operations, only the short-answer grading calls the model: 26.6 s, 63.1 s and 64.1 s. The multiple-choice answers are graded in code and take a few milliseconds, which is why the median is 6 ms.
 - `decision` (what to do after a topic) takes a few milliseconds and makes no LLM call.
 - Zero retries and zero failures in all 15 operations.
-- The earlier fourth run (included as a fourth data point, not in the table) agrees: `start` 76.9 s with 2 LLM calls, short-answer grading 74.9 s with 1 call, no retries or failures. With it added, the `start` median is 82.0 s over four runs.
+- The earlier fourth run (not in the table) agrees: `start` 76.9 s with 2 LLM calls, short-answer grading 74.9 s with 1 call, no retries or failures. With it added, the `start` median is 82.0 s over four runs.
 - The syllabus draft (`draft_syllabus`) is not in the table. The demo does not wrap that call in `track()`, so it produces no metrics line. This is a gap in the demo's instrumentation. A live API check measured the draft at 7.9 s, and the three demo runs produced valid syllabi of three to four topics (the earlier fourth run produced five).
+
+## Retrieval distance check
+
+Run on 2026-11-08 on the same machine, with `nomic-embed-text` through Ollama, to choose the default for `TUTOR_RETRIEVAL_MAX_DISTANCE`. Each query was built the way the lesson step builds it (`"{title}. {summary}"`) and returned the three nearest passages by cosine distance (0 is identical, 2 is opposite). Relevance was labelled by hand, so these are small samples, not a benchmark.
+
+- First set: seven hand-written paragraphs (four about Python, three on other subjects) and the eight passages of `docs/architecture.md`. The nearest relevant passage scored 0.09 to 0.39. The nearest passage for an unrelated topic scored 0.43 to 0.55.
+- Second set: twelve passages from two biology notes, a French Revolution note and the README, against 24 topics.
+
+| Topics | Count | Nearest passage | Topics that kept a passage at 0.45 |
+|---|---|---|---|
+| On-topic | 10 | 0.15 to 0.41 | 10 of 10 |
+| Related subject, not in the notes | 8 | 0.24 to 0.45 | 7 of 8 |
+| Unrelated | 6 | 0.39 to 0.55 | 3 of 6 |
+
+Reading the check:
+
+- 0.45 kept the relevant passage for every on-topic query, so it rarely drops material a lesson needs.
+- It does not reliably reject unrelated material. Relevant passages reached 0.41 and unrelated ones started at 0.39, so no single cutoff separates them. History topics also kept a third passage from a biology note at 0.43 to 0.45.
+- With the `search_query:` and `search_document:` prefixes that the model recommends, every distance dropped (on-topic up to 0.31, unrelated 0.30 to 0.43), so 0.45 would filter nothing. Adding the prefixes needs a new cutoff and a re-index of stored documents.
+- Embedding a 300-passage upload took 3.4 s with the model already loaded.
 
 ## What worked
 
@@ -45,7 +65,7 @@ Reading the table:
 - Format drift. The lessons stayed within the prompt's 250-word limit for an intro topic (roughly 150 to 175 words including headings and code), but two of the three ended with a model-added word-count line that is not lesson content.
 - Topic scope. The model sometimes drafts an over-broad first topic (the earlier fourth run had one that bundled variables, loops and conditionals into a single title).
 - Demo score is always 0%. The demo's scripted answers are fixed, while the model invents different questions each run, so the scripted answers do not fit. The 0% is expected and is not a grading bug. It does mean the demo cannot show a passing score or the mastery path with the real model.
-- Not checked live. Document-grounded lessons (the happy path) were not run against a real embedding model because `nomic-embed-text` was not pulled. That path is covered only by the automated tests with a fake embedder.
+- Not checked live. Document-grounded lessons (the happy path) were not run end to end with a real embedding model; only retrieval distances were measured (see the retrieval distance check). The full path is covered by the automated tests with a fake embedder.
 - Sample size. Three runs of one subject on one machine are enough to show the failure modes, but not to put reliable numbers on grading accuracy.
 
 ## What I would improve
@@ -54,5 +74,6 @@ Reading the table:
 - Cut perceived latency. Stream or show progress for the quiz and grading steps, run lesson and quiz generation concurrently where the quiz does not depend on lesson text, and cap or disable internal reasoning for the grading call.
 - Harden the lesson output. Post-process it to strip meta lines such as the word count, keep the character cap as a backstop, and add a live smoke test of lesson content against a real model, since the reasoning leak was invisible to the fake-LLM tests.
 - Make the demo informative with a real model. Wrap `draft_syllabus` in `track()` so it appears in the metrics, and have the demo read the generated questions and answer them (right MCQ option, a plausible short answer) so it can reach a passing score and exercise the mastery path.
-- Pull `nomic-embed-text` and run the upload-then-lesson path live. Record whether lessons cite the right passages, and measure embedding latency.
+- Run the upload-then-lesson path live and record whether lessons cite the right passages.
+- Tune retrieval on a labelled set of 20 to 30 topics: keep only passages close to the best match as well as under the fixed cutoff, and tell the learner when none of their documents matched a topic.
 - Production hardening (not exercised by this evaluation; listed in the README's known limitations): rate limiting on login, and a shared lock (for example in the database) instead of the in-memory per-session lock so more than one API process can run.

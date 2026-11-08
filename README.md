@@ -137,7 +137,7 @@ Settings are read from `TUTOR_*` environment variables and `apps/api/.env`, only
 | `TUTOR_MAX_TOPICS_PER_SESSION` | `3` | Topics studied in one session (1 to 10) |
 | `TUTOR_EMBEDDING_MODEL` | `nomic-embed-text` | Ollama embedding model for uploaded documents |
 | `TUTOR_EMBEDDING_TIMEOUT_SECONDS` | `120` | Timeout for one embedding call (an upload, or the lookup before a lesson) |
-| `TUTOR_RETRIEVAL_MAX_DISTANCE` | `0.45` | Cosine distance (0 to 2) above which an uploaded passage counts as unrelated to the topic and is not used |
+| `TUTOR_RETRIEVAL_MAX_DISTANCE` | `0.45` | Cosine distance (above 0, up to 2) above which an uploaded passage counts as unrelated to the topic and is not used |
 | `TUTOR_CHROMA_PATH` | `data/chroma` | ChromaDB directory for per-learner document vectors |
 | `TUTOR_MAX_UPLOAD_MB` | `5` | Largest accepted upload (1 to 50) |
 
@@ -222,7 +222,7 @@ Makefile          One entry point for setup, dev, test, lint, demo
 - Logging out does not revoke the stateless 7-day session token; it only clears the cookie.
 - Same-site pages, such as other apps on `localhost` ports, can send cookie-bearing requests to the API.
 - A deleted document's chunks can remain in an active session's checkpoint until that session ends or is reset.
-- The `TUTOR_RETRIEVAL_MAX_DISTANCE` default was measured on a small set of passages: relevant ones sat at about 0.1 to 0.4 and unrelated ones from about 0.48. Borderline passages can be kept or dropped.
+- The `TUTOR_RETRIEVAL_MAX_DISTANCE` default (0.45) is tuned for `nomic-embed-text` and filters only clearly unrelated passages. In a small check, relevant passages scored up to 0.41 and some unrelated ones as low as 0.39, so an unrelated passage can still reach a lesson (see [docs/evaluation.md](docs/evaluation.md)). A different `TUTOR_EMBEDDING_MODEL` needs its own value.
 - Do not enable `LANGSMITH_TRACING`: it would export lesson, answer and feedback content.
 
 ## Evaluation
