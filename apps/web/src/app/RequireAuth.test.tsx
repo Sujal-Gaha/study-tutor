@@ -62,3 +62,28 @@ test('offers a retry when the account cannot be loaded', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('Down')
   expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
 })
+
+test('keeps the learner signed in and shows an alert when logout fails', async () => {
+  server.use(http.post('/api/auth/logout', () =>
+    HttpResponse.json({ detail: 'Service unavailable', code: 'unavailable' }, { status: 503 })))
+  const { user, router, queryClient } = renderWithRoutes(tree, '/dashboard')
+
+  expect(await screen.findByText('dashboard content')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Log out' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Could not log out. Service unavailable')
+  expect(screen.getByText('dashboard content')).toBeInTheDocument()
+  expect(router.state.location.pathname).toBe('/dashboard')
+  expect(queryClient.getQueryData(['me'])).toEqual(learner)
+})
+
+test('goes to login when logout finds the session already gone', async () => {
+  server.use(http.post('/api/auth/logout', () =>
+    HttpResponse.json({ detail: 'Please log in to continue.', code: 'unauthorized' }, { status: 401 })))
+  const { user, router } = renderWithRoutes(tree, '/dashboard')
+
+  expect(await screen.findByText('dashboard content')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Log out' }))
+
+  await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
+})

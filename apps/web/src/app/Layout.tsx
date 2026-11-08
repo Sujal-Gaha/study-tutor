@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router'
 import { api } from '../api/client.ts'
+import { isUnauthorized } from '../api/http.ts'
+import { Alert } from '../components/ui/Alert.tsx'
 import { Button } from '../components/ui/Button.tsx'
 import { queryKeys } from './queryKeys.ts'
 import { useMe } from './useMe.ts'
@@ -15,12 +17,17 @@ export function Layout() {
   const health = useQuery({ queryKey: queryKeys.health, queryFn: api.health, staleTime: Infinity })
   const logout = useMutation({
     mutationFn: api.logout,
-    onSettled: () => {
-      queryClient.clear()
-      queryClient.setQueryData(queryKeys.me, null)
-      void navigate('/login', { replace: true })
+    onSuccess: leaveSession,
+    onError: (error) => {
+      if (isUnauthorized(error)) leaveSession()
     },
   })
+
+  function leaveSession() {
+    queryClient.clear()
+    queryClient.setQueryData(queryKeys.me, null)
+    void navigate('/login', { replace: true })
+  }
 
   return (
     <div className="flex min-h-svh flex-col bg-slate-50">
@@ -36,6 +43,11 @@ export function Layout() {
             <Button variant="secondary" onClick={() => logout.mutate()} loading={logout.isPending}>Log out</Button>
           </div>
         </div>
+        {logout.isError && !isUnauthorized(logout.error) && (
+          <div className="mx-auto max-w-3xl px-4 pb-3">
+            <Alert tone="error">Could not log out. {logout.error.message}</Alert>
+          </div>
+        )}
       </header>
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
         <Outlet />
