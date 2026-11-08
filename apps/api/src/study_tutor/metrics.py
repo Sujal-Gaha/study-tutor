@@ -1,5 +1,6 @@
 """Per-operation execution metrics. Logs ids and counts only, never content."""
 
+import asyncio
 import contextlib
 import json
 import logging
@@ -43,6 +44,10 @@ async def track(operation: str, **ids: str) -> AsyncIterator[RunMetrics]:
     token = _current.set(metrics)
     try:
         yield metrics
+    except (asyncio.CancelledError, GeneratorExit):
+        # A dropped connection cancels the run or closes its stream; neither is a success.
+        metrics.outcome = "cancelled"
+        raise
     except Exception as exc:
         metrics.outcome = str(getattr(exc, "code", type(exc).__name__))
         raise

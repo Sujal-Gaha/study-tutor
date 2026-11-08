@@ -5,6 +5,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from study_tutor.errors import AppError
 
@@ -50,6 +51,18 @@ async def _validation_error(request: Request, exc: Exception) -> JSONResponse:
     )
 
 
+HTTP_ERROR_CODES = {404: "not_found", 405: "method_not_allowed"}
+
+
+async def _http_error(request: Request, exc: Exception) -> JSONResponse:
+    """Router-level errors (unknown path, wrong method) that never reach a route."""
+    assert isinstance(exc, StarletteHTTPException)
+    code = HTTP_ERROR_CODES.get(exc.status_code, "http_error")
+    return JSONResponse(
+        {"detail": str(exc.detail), "code": code}, status_code=exc.status_code, headers=exc.headers
+    )
+
+
 async def _unexpected_error(request: Request, exc: Exception) -> JSONResponse:
     logger.error("Unhandled %s on %s %s", type(exc).__name__, request.method, request.url.path)
     return JSONResponse(
@@ -60,4 +73,5 @@ async def _unexpected_error(request: Request, exc: Exception) -> JSONResponse:
 def register_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(AppError, _app_error)
     app.add_exception_handler(RequestValidationError, _validation_error)
+    app.add_exception_handler(StarletteHTTPException, _http_error)
     app.add_exception_handler(Exception, _unexpected_error)

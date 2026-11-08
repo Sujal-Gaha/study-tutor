@@ -131,3 +131,14 @@ def test_malformed_json_is_reported_against_the_request(
     assert response.status_code == 422
     assert response.json()["detail"].startswith("request:")
     assert "hunter2-secret" not in response.text
+
+
+def test_unknown_routes_and_methods_use_the_error_shape(client: TestClient) -> None:
+    missing = client.get("/api/nope")
+    wrong_method = client.put("/api/health")
+
+    assert missing.status_code == 404
+    assert missing.json() == {"detail": "Not Found", "code": "not_found"}
+    assert wrong_method.status_code == 405
+    assert wrong_method.json() == {"detail": "Method Not Allowed", "code": "method_not_allowed"}
+    assert "GET" in wrong_method.headers["allow"]
