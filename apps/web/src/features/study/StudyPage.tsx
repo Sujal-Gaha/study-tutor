@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router'
 import type { TopicPublic } from '../../api/types.ts'
 import { Alert } from '../../components/ui/Alert.tsx'
 import { Button } from '../../components/ui/Button.tsx'
+import { focusWasDropped } from '../../lib/focus.ts'
 import { REASON_LABELS } from '../../lib/labels.ts'
 import { DecisionPanel } from './DecisionPanel.tsx'
 import { FeedbackPanel } from './FeedbackPanel.tsx'
@@ -59,9 +60,15 @@ export function StudyPage() {
     if (!target) return
     focusAfterRetry.current = false
     // Restored feedback or a restored question may already have taken focus.
-    const active = document.activeElement
-    if (active === null || active === document.body) target.focus()
+    if (focusWasDropped()) target.focus()
   }, [state.error, topicId, finished])
+
+  // A failed request spends its flag, so a topic that arrives later does not take focus.
+  useEffect(() => {
+    if (!state.error) return
+    focusAfterDecision.current = false
+    focusAfterRetry.current = false
+  }, [state.error])
 
   if (snapshotPending) return <p className="text-slate-600">Loading your session…</p>
   if (snapshotError) {

@@ -89,3 +89,13 @@ test('registering as another learner never keeps the previous learner\'s cached 
   expect(queryClient.getQueryData(queryKeys.documents)).toBeUndefined()
   expect(queryClient.getQueryData(queryKeys.me)).toMatchObject({ id: 'L2' })
 })
+
+test('the links between login and register meet the 44px tap target', async () => {
+  server.use(anonymous)
+  const { router } = renderApp('/register')
+
+  // The short "Log in" text alone is about 40px wide.
+  expect(await screen.findByRole('link', { name: 'Log in' })).toHaveClass('min-h-11', 'min-w-11', 'justify-center')
+  await router.navigate('/login')
+  expect(await screen.findByRole('link', { name: 'Create an account' })).toHaveClass('min-h-11', 'min-w-11')
+})

@@ -11,7 +11,7 @@ interface FinishedPanelProps {
 export function FinishedPanel({ reason, headingRef }: FinishedPanelProps) {
   return (
     <section aria-label="Session finished" className="flex flex-col gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-5">
-      {/* Focus target when the learner finishes; preflight keeps a heading the size of body text. */}
+      {/* Focus target when the session ends; Tailwind's preflight leaves this h2 at body size. */}
       <h2
         ref={headingRef}
         tabIndex={-1}

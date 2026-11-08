@@ -6,6 +6,7 @@ import { queryKeys } from '../../app/queryKeys.ts'
 import { Alert } from '../../components/ui/Alert.tsx'
 import { Button } from '../../components/ui/Button.tsx'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog.tsx'
+import { focusWasDropped } from '../../lib/focus.ts'
 import { formatDate } from '../../lib/format.ts'
 
 function formatSize(bytes: number): string {
@@ -20,14 +21,14 @@ export function DocumentsPage() {
   const listHeading = useRef<HTMLHeadingElement>(null)
   const documents = useQuery({ queryKey: queryKeys.documents, queryFn: api.listDocuments })
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.documents })
-  // Try again leaves with the error, so focus would fall to the page; the first load leaves focus alone.
+  const retryButton = useRef<HTMLButtonElement>(null)
+  // Try again unmounts with the alert, so focus would drop to <body>; only a retry moves focus.
   const focusAfterRetry = useRef(false)
   useEffect(() => {
-    if (documents.isSuccess && focusAfterRetry.current) {
-      focusAfterRetry.current = false
-      listHeading.current?.focus()
-    }
-  }, [documents.isSuccess])
+    if (!focusAfterRetry.current || documents.isPending) return
+    focusAfterRetry.current = false
+    if (focusWasDropped()) (documents.isError ? retryButton : listHeading).current?.focus()
+  }, [documents.isPending, documents.isError, documents.errorUpdatedAt])
 
   const upload = useMutation({
     mutationFn: (selected: File) => api.uploadDocument(selected),
@@ -101,6 +102,7 @@ export function DocumentsPage() {
             title="Could not load your study material"
             action={
               <Button
+                ref={retryButton}
                 variant="secondary"
                 onClick={() => {
                   focusAfterRetry.current = true

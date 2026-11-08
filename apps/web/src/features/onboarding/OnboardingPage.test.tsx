@@ -89,5 +89,5 @@ test('the submit button says what it is doing while the syllabus is drafted', as
   await user.type(screen.getByLabelText('Your goals'), 'Automate small tasks')
   await user.click(screen.getByRole('button', { name: 'Draft my syllabus' }))
 
-  expect(await screen.findByRole('button', { name: 'Drafting your syllabus…' })).toBeDisabled()
+  expect(await screen.findByRole('button', { name: 'Drafting my syllabus…' })).toBeDisabled()
 })

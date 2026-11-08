@@ -98,7 +98,7 @@ export function OnboardingPage() {
           </p>
         )}
         {create.isError && <Alert tone="error">{create.error.message}</Alert>}
-        <Button type="submit" loading={create.isPending} loadingLabel="Drafting your syllabus…">Draft my syllabus</Button>
+        <Button type="submit" loading={create.isPending} loadingLabel="Drafting my syllabus…">Draft my syllabus</Button>
       </form>
     </section>
   )

@@ -55,7 +55,6 @@ export function Layout() {
       {/* RequireAuth focuses this after Try again; the inset ring stays on screen at phone width. */}
       <main
         id="main"
-        tabIndex={-1}
         className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo-600"
       >
         <Outlet />

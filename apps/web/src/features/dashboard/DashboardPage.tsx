@@ -5,6 +5,7 @@ import { api } from '../../api/client.ts'
 import { queryKeys } from '../../app/queryKeys.ts'
 import { Alert } from '../../components/ui/Alert.tsx'
 import { Button } from '../../components/ui/Button.tsx'
+import { focusWasDropped } from '../../lib/focus.ts'
 import { REASON_LABELS } from '../../lib/labels.ts'
 import { TopicList } from './TopicList.tsx'
 
@@ -16,14 +17,14 @@ export function DashboardPage() {
     onSuccess: (session) => void navigate(`/study/${session.session_id}`),
   })
   const heading = useRef<HTMLHeadingElement>(null)
-  // Try again leaves with the error, so focus would fall to the page; the first load leaves focus alone.
+  const retryButton = useRef<HTMLButtonElement>(null)
+  // Try again unmounts with the alert, so focus would drop to <body>; only a retry moves focus.
   const focusAfterRetry = useRef(false)
   useEffect(() => {
-    if (progress.isSuccess && focusAfterRetry.current) {
-      focusAfterRetry.current = false
-      heading.current?.focus()
-    }
-  }, [progress.isSuccess])
+    if (!focusAfterRetry.current || progress.isPending) return
+    focusAfterRetry.current = false
+    if (focusWasDropped()) (progress.isError ? retryButton : heading).current?.focus()
+  }, [progress.isPending, progress.isError, progress.errorUpdatedAt])
 
   if (progress.isPending) return <p className="text-slate-600">Loading your progress…</p>
   if (progress.isError) {
@@ -33,6 +34,7 @@ export function DashboardPage() {
         title="Could not load your progress"
         action={
           <Button
+            ref={retryButton}
             variant="secondary"
             onClick={() => {
               focusAfterRetry.current = true

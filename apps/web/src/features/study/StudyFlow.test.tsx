@@ -1,5 +1,5 @@
 import { screen } from '@testing-library/react'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import { expect, test } from 'vitest'
 import { decisionEvent, mcqEvent, sessionView, shortEvent, topic, wrongShortFeedback } from '../../test/fixtures.ts'
 import { renderApp } from '../../test/render.tsx'
@@ -190,4 +190,32 @@ test('a successful try again moves focus to the restored topic heading', async (
 
   expect(await screen.findByRole('button', { name: 'Continue' })).toBeInTheDocument()
   expect(screen.getByRole('heading', { name: 'Variables' })).toHaveFocus()
+})
+
+test('a continue that fails does not pull focus to a topic that arrives later', async () => {
+  let gets = 0
+  server.use(
+    http.get('/api/sessions/S1', async () => {
+      gets += 1
+      if (gets === 1) {
+        return HttpResponse.json(sessionView({ topic, lesson: 'Old lesson.', prompt: decisionEvent, needs_start: false }))
+      }
+      await delay(50)
+      return HttpResponse.json(sessionView({
+        topic: { ...topic, topic_id: 'T2', title: 'Conditionals' }, lesson: 'New lesson.', prompt: shortEvent, needs_start: false,
+      }))
+    }),
+    http.post('/api/sessions/S1/advance', () =>
+      sseResponse([{ event: 'error', code: 'llm_unavailable', detail: 'Down.' }])),
+  )
+  const { user } = renderApp('/study/S1')
+
+  await user.click(await screen.findByRole('button', { name: 'Continue' }))
+  await user.click(await screen.findByRole('button', { name: 'Try again' }))
+  // While the snapshot loads the learner moves on to something else.
+  const nav = screen.getByRole('link', { name: 'Study material' })
+  nav.focus()
+
+  expect(await screen.findByRole('heading', { name: 'Conditionals' })).toBeInTheDocument()
+  expect(nav).toHaveFocus()
 })

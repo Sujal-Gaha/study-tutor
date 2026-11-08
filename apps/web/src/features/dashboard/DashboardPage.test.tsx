@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { delay, http, HttpResponse } from 'msw'
 import { expect, test } from 'vitest'
+import { queryKeys } from '../../app/queryKeys.ts'
 import { progress, sessionView } from '../../test/fixtures.ts'
 import { renderApp } from '../../test/render.tsx'
 import { server } from '../../test/server.ts'
@@ -94,4 +95,55 @@ test('progress loaded with the page leaves focus alone', async () => {
   renderApp('/dashboard')
 
   expect(await screen.findByRole('heading', { name: 'Python' })).not.toHaveFocus()
+})
+
+const progressDown = () => HttpResponse.json({ detail: 'Database unavailable', code: 'internal_error' }, { status: 500 })
+
+test('a retry that fails again puts focus back on try again', async () => {
+  server.use(http.get('/api/progress', async () => {
+    await delay(20)
+    return progressDown()
+  }))
+  const { user } = renderApp('/dashboard')
+
+  await user.click(await screen.findByRole('button', { name: 'Try again' }))
+  // The alert and its button leave while the refetch runs.
+  expect(await screen.findByText('Loading your progress…')).toBeInTheDocument()
+
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Try again' })).toHaveFocus())
+})
+
+test('a later refetch after a failed retry leaves focus alone', async () => {
+  let calls = 0
+  server.use(http.get('/api/progress', () => {
+    calls += 1
+    return calls <= 2 ? progressDown() : HttpResponse.json(progress)
+  }))
+  const { user, queryClient } = renderApp('/dashboard')
+
+  await user.click(await screen.findByRole('button', { name: 'Try again' }))
+  await waitFor(() => expect(calls).toBe(2))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Database unavailable')
+  await queryClient.refetchQueries({ queryKey: queryKeys.progress })
+
+  expect(await screen.findByRole('heading', { name: 'Python' })).not.toHaveFocus()
+})
+
+test('a retry leaves focus where the learner moved it while progress loaded', async () => {
+  let calls = 0
+  server.use(http.get('/api/progress', async () => {
+    calls += 1
+    if (calls === 1) return progressDown()
+    await delay(50)
+    return HttpResponse.json(progress)
+  }))
+  const { user } = renderApp('/dashboard')
+
+  await user.click(await screen.findByRole('button', { name: 'Try again' }))
+  expect(await screen.findByText('Loading your progress…')).toBeInTheDocument()
+  const nav = screen.getByRole('link', { name: 'Study material' })
+  nav.focus()
+
+  expect(await screen.findByRole('heading', { name: 'Python' })).toBeInTheDocument()
+  expect(nav).toHaveFocus()
 })

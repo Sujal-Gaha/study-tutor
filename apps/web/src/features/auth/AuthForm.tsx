@@ -69,7 +69,7 @@ export function AuthForm({ mode }: AuthFormProps) {
       </form>
       <p className="text-sm text-slate-600">
         {isLogin ? 'New here? ' : 'Already have an account? '}
-        <Link to={isLogin ? '/register' : '/login'} state={location.state} className="inline-flex min-h-11 items-center text-indigo-700 underline">
+        <Link to={isLogin ? '/register' : '/login'} state={location.state} className="inline-flex min-h-11 min-w-11 items-center justify-center text-indigo-700 underline">
           {isLogin ? 'Create an account' : 'Log in'}
         </Link>
       </p>

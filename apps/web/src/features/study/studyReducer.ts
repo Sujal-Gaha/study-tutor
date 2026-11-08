@@ -95,9 +95,8 @@ export function studyReducer(state: StudyState, action: StudyAction): StudyState
       return { ...state, phase: 'working', error: null, reachedEnd: false }
     case 'settled':
       if (state.phase !== 'working') return state
-      // Every complete run ends in a question, a decision, a finish or an error, so anything else means
-      // the connection dropped. The prompt on screen is the previous one, so it cannot be used to tell,
-      // and it is dropped because the server may have moved on; only "Try again" (a refetch) continues.
+      // No question, decision, finish or error means the stream dropped.
+      // Clear the old prompt: the server may have moved on, so only Try again (a refetch) continues.
       if (!state.reachedEnd && state.error === null) {
         return { ...state, phase: 'ready', prompt: null, error: STREAM_INCOMPLETE }
       }
