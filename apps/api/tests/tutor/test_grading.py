@@ -56,7 +56,7 @@ def test_rubric_score_is_computed_from_met_criteria() -> None:
     assert feedback.correct_answer == question.reference_answer
 
 
-def _graded(met: tuple[bool, ...], misconception: str | None) -> AnswerFeedback:
+def _graded(met: tuple[bool, ...], misconception: str | None, hint: str | None = None) -> AnswerFeedback:
     question = ShortAnswerQuestion(
         prompt="Explain loops.",
         rubric=[RubricCriterion(description=f"Point {i}") for i in range(len(met))],
@@ -66,7 +66,7 @@ def _graded(met: tuple[bool, ...], misconception: str | None) -> AnswerFeedback:
         criteria=[CriterionResult(criterion="x", met=m, comment="ok") for m in met],
         explanation="You described repetition and the stop condition.",
         misconception=misconception,
-        hint=None,
+        hint=hint,
     )
     return feedback_from_rubric(0, question, grade)
 
@@ -87,6 +87,23 @@ def _graded(met: tuple[bool, ...], misconception: str | None) -> AnswerFeedback:
         "Not applicable",
         '"none"',
         "",
+        "Nothing",
+        "No errors",
+        "No mistakes",
+        "There are no misconceptions",
+        "No misconceptions were detected",
+        "No apparent misconceptions",
+        "No significant misconceptions",
+        "None observed",
+        "No misconception identified in the answer",
+        "- None",
+        "(none)",
+        "[none]",
+        "**None**",
+        "`None`",
+        "N.A.",
+        "-",
+        "...",
     ],
 )
 def test_placeholder_misconceptions_are_dropped(placeholder: str) -> None:
@@ -103,8 +120,41 @@ def test_misconception_is_dropped_when_every_criterion_is_met(text: str) -> None
     assert _graded((True, True), text).misconception is None
 
 
-def test_misconception_that_merely_starts_with_a_placeholder_word_is_kept() -> None:
-    assert _graded((False,), "None of the loop forms repeat").misconception == "None of the loop forms repeat"
+@pytest.mark.parametrize(
+    "text",
+    [
+        "None of the loop forms repeat",
+        "Student thinks no misconceptions exist",
+        "Thinks range(5) includes 5",
+        "No understanding that lists are mutable",
+    ],
+)
+def test_misconception_that_merely_mentions_a_placeholder_word_is_kept(text: str) -> None:
+    assert _graded((False,), text).misconception == text
+
+
+@pytest.mark.parametrize("blank", ["   ", "\n\t "])
+def test_whitespace_only_misconception_is_dropped(blank: str) -> None:
+    question = short()
+    grade = RubricGrade.model_construct(  # skips the schema's own stripping, which would hide the gap
+        criteria=[CriterionResult(criterion="x", met=False, comment="ok") for _ in question.rubric],
+        explanation="You described repetition and the stop condition.",
+        misconception=blank,
+        hint=blank,
+    )
+
+    feedback = feedback_from_rubric(0, question, grade)
+
+    assert (feedback.misconception, feedback.hint) == (None, None)
+
+
+@pytest.mark.parametrize("placeholder", ["None", "N/A", "n/a", "- None", "**None**", "No hint", "-", "   "])
+def test_placeholder_hints_are_dropped(placeholder: str) -> None:
+    assert _graded((True, False), "Thinks a loop runs once.", hint=placeholder).hint is None
+
+
+def test_real_hint_is_kept() -> None:
+    assert _graded((True, False), None, hint="Try a two-line for loop.").hint == "Try a two-line for loop."
 
 
 def test_rubric_count_mismatch_is_invalid_output() -> None:

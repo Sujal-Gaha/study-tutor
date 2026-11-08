@@ -104,3 +104,35 @@ async def test_opening_a_database_with_duplicate_active_sessions_keeps_only_the_
             "new": "active",
             "solo": "active",
         }
+
+
+async def test_duplicate_active_sessions_with_the_same_timestamp_keep_the_highest_rowid(
+    settings: Settings, clock: FixedClock
+) -> None:
+    stamp = "2026-11-02T09:00:00+00:00"
+    first = await Database.open(settings.database_path)
+    learner = await make_learner(first, clock)
+    async with first.transaction() as conn:
+        await conn.execute("DROP INDEX idx_sessions_one_active")  # databases from before the index
+        await conn.executemany(
+            "INSERT INTO sessions (id, learner_id, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
+            [
+                ("done-1", learner.id, "finished", "2026-10-01T09:00:00+00:00", "2026-10-01T10:00:00+00:00"),
+                ("zzz-first", learner.id, "active", stamp, stamp),  # ids sort against insertion order
+                ("done-2", learner.id, "finished", "2026-12-01T09:00:00+00:00", "2026-12-01T10:00:00+00:00"),
+                ("aaa-second", learner.id, "active", stamp, stamp),
+            ],
+        )
+    await first.close()
+
+    for _ in range(2):  # reopening is idempotent
+        reopened = await Database.open(settings.database_path)
+        async with reopened.transaction() as conn:
+            rows = await (await conn.execute("SELECT id, status, updated_at FROM sessions")).fetchall()
+        await reopened.close()
+        assert {row["id"]: (row["status"], row["updated_at"]) for row in rows} == {
+            "done-1": ("finished", "2026-10-01T10:00:00+00:00"),
+            "done-2": ("finished", "2026-12-01T10:00:00+00:00"),
+            "zzz-first": ("finished", stamp),
+            "aaa-second": ("active", stamp),
+        }

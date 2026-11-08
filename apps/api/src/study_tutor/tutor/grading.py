@@ -14,12 +14,20 @@ from study_tutor.tutor.schemas import (
 
 PASS_THRESHOLD = 0.7
 
+_NOUN = (
+    r"(?:(?:significant|apparent|obvious|noticeable|major|clear) )?"
+    r"(?:misconceptions?|errors?|mistakes?|hints?)"
+)
+_STATE = r"(?: (?:was|were|is|are))?(?: (?:detected|found|identified|observed|apparent|present))?"
+_WHERE = r"(?: (?:in|from) (?:the|this|their|your) (?:student'?s? )?(?:answer|response))?"
+
 # Small models fill the field with a "nothing here" marker instead of leaving it empty.
-_NO_MISCONCEPTION = re.compile(
-    r"(none|n/?a|null|nil|not applicable|no( misconceptions?)?( (detected|found|identified))?"
-    r"|none (detected|found|identified))",
+_PLACEHOLDER = re.compile(
+    rf"none{_STATE}{_WHERE}|nothing|n[./]?a|null|nil|not applicable"
+    rf"|(?:there (?:are|is|were) )?no(?: {_NOUN}{_STATE}{_WHERE})?",
     re.IGNORECASE,
 )
+_MARKUP = " \t\r\n-*_`[](){}#>\"'\u201c\u201d\u2018\u2019\u2022"
 
 
 def grade_mcq(index: int, question: MCQuestion, answer: MCAnswer) -> AnswerFeedback:
@@ -37,12 +45,19 @@ def grade_mcq(index: int, question: MCQuestion, answer: MCAnswer) -> AnswerFeedb
     )
 
 
-def _clean_misconception(text: str | None, score: float) -> str | None:
-    """Drop empty and placeholder text, and anything reported for a fully correct answer."""
-    if score >= 1.0 or not text:
+def _clean_text(text: str | None) -> str | None:
+    """Drop empty and placeholder text, so the learner never sees a "None" label."""
+    if not text:
         return None
-    marker = text.strip().strip("\"'").rstrip(".!").strip()
-    return None if _NO_MISCONCEPTION.fullmatch(marker) else text
+    marker = " ".join(text.strip(_MARKUP).rstrip(".!:;,").strip(_MARKUP).split())
+    if not any(char.isalnum() for char in marker) or _PLACEHOLDER.fullmatch(marker):
+        return None
+    return text.strip()
+
+
+def _clean_misconception(text: str | None, score: float) -> str | None:
+    """A fully correct answer has no misconception, whatever the model reported."""
+    return None if score >= 1.0 else _clean_text(text)
 
 
 def feedback_from_rubric(index: int, question: ShortAnswerQuestion, grade: RubricGrade) -> AnswerFeedback:
@@ -60,7 +75,7 @@ def feedback_from_rubric(index: int, question: ShortAnswerQuestion, grade: Rubri
         correct=score >= PASS_THRESHOLD,
         explanation=grade.explanation,
         misconception=_clean_misconception(grade.misconception, score),
-        hint=grade.hint or None,
+        hint=_clean_text(grade.hint),
         criteria=criteria,
         correct_answer=question.reference_answer,
     )

@@ -48,3 +48,11 @@ def test_borderline_pass_counts_as_a_repetition() -> None:
     state = next_review(ReviewState(), 0.67)
     assert (state.repetitions, state.interval_days) == (1, 1)
     assert state.easiness == pytest.approx(2.36)
+
+
+def test_quality_ignores_float_noise_around_a_half() -> None:
+    mean = sum([1, 2 / 3, 1 / 3, 0]) / 4  # 0.49999999999999994, a half in everything but representation
+
+    assert mean < 0.5
+    assert quality_from_score(mean) == 3
+    assert next_review(ReviewState(), mean).repetitions == 1
