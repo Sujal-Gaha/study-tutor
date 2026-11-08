@@ -1,10 +1,13 @@
 import { Navigate, type RouteObject } from 'react-router'
+import { LoginPage } from '../features/auth/LoginPage.tsx'
+import { RegisterPage } from '../features/auth/RegisterPage.tsx'
 import { Layout } from './Layout.tsx'
 import { NotFoundPage } from './NotFoundPage.tsx'
 import { RequireAuth } from './RequireAuth.tsx'
 
 export const routes: RouteObject[] = [
-  // Public pages (Task 20 adds /login and /register here).
+  { path: '/login', element: <LoginPage /> },
+  { path: '/register', element: <RegisterPage /> },
   {
     element: <RequireAuth />,
     children: [
