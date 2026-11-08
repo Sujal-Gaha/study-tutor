@@ -12,7 +12,9 @@ const atShortQuestion = http.get('/api/sessions/S1', () => HttpResponse.json(ses
 
 test('short answers show rubric feedback, the topic summary and the decision', async () => {
   server.use(atShortQuestion, http.post('/api/sessions/S1/advance', async ({ request }) => {
-    expect(await request.json()).toEqual({ kind: 'answer', answer: { kind: 'short', text: 'It names a value' } })
+    expect(await request.json()).toEqual({
+      kind: 'answer', question_index: 2, answer: { kind: 'short', text: 'It names a value' },
+    })
     return sseResponse([
       { event: 'feedback', feedback: wrongShortFeedback },
       { event: 'topic_complete', topic_id: 'T1', title: 'Variables', score: 0.5, mastered: false,

@@ -33,3 +33,20 @@ test('errors and finishing', () => {
   state = studyReducer(state, { type: 'settled' })
   expect(state).toMatchObject({ phase: 'finished', finishedReason: 'learner_finished' })
 })
+
+test('an error drops the stale question so only a refetch can continue', () => {
+  let state = studyReducer(initialStudyState, { type: 'snapshot', view: sessionView({ prompt: mcqEvent, needs_start: false }) })
+  state = studyReducer(state, { type: 'request' })
+  state = studyReducer(state, { type: 'event', event: { event: 'error', code: 'llm_unavailable', detail: 'Down' } })
+  state = studyReducer(state, { type: 'settled' })
+  expect(state).toMatchObject({ prompt: null, error: { code: 'llm_unavailable' } })
+
+  state = studyReducer(state, { type: 'snapshot', view: sessionView({ prompt: mcqEvent, needs_start: false }) })
+  expect(state).toMatchObject({ prompt: mcqEvent, error: null })
+})
+
+test('a rejected request drops the stale question too', () => {
+  let state = studyReducer(initialStudyState, { type: 'snapshot', view: sessionView({ prompt: mcqEvent, needs_start: false }) })
+  state = studyReducer(state, { type: 'failed', error: { code: 'conflict', message: 'Stale.' } })
+  expect(state).toMatchObject({ prompt: null, error: { code: 'conflict' } })
+})

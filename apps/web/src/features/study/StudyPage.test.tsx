@@ -33,7 +33,9 @@ test('answering shows feedback and the next question', async () => {
       topic, lesson: 'A variable names a value.', prompt: mcqEvent, needs_start: false,
     }))),
     http.post('/api/sessions/S1/advance', async ({ request }) => {
-      expect(await request.json()).toEqual({ kind: 'answer', answer: { kind: 'mcq', selected_index: 0 } })
+      expect(await request.json()).toEqual({
+        kind: 'answer', question_index: 0, answer: { kind: 'mcq', selected_index: 0 },
+      })
       return sseResponse([{ event: 'feedback', feedback: correctFeedback }, nextQuestion])
     }),
   )
@@ -130,7 +132,7 @@ test('returning to a session shows the current question without starting again',
   expect(posts).toBe(0)
 })
 
-test('try again after a failed answer clears the error and keeps the question', async () => {
+test('after a failed answer only try again is offered, and it brings the question back', async () => {
   let posts = 0
   server.use(
     http.get('/api/sessions/S1', () => HttpResponse.json(sessionView({
@@ -146,10 +148,12 @@ test('try again after a failed answer clears the error and keeps the question', 
   await user.click(await screen.findByRole('radio', { name: 'Stores 3' }))
   await user.click(screen.getByRole('button', { name: 'Check answer' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('Grading failed.')
+  expect(screen.queryByRole('button', { name: 'Check answer' })).not.toBeInTheDocument()
 
   await user.click(screen.getByRole('button', { name: 'Try again' }))
 
   await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+  expect(await screen.findByRole('button', { name: 'Check answer' })).toBeInTheDocument()
   expect(screen.getByText('What does count = 3 do?')).toBeInTheDocument()
   expect(posts).toBe(1)
 })

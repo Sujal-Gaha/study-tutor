@@ -62,7 +62,8 @@ function applyEvent(state: StudyState, event: TutorEvent): StudyState {
     case 'session_finished':
       return { ...state, phase: 'finished', prompt: null, finishedReason: event.reason }
     case 'error':
-      return { ...state, error: { code: event.code, message: event.detail } }
+      // The question on screen may no longer match the server, so only "Try again" (a refetch) continues.
+      return { ...state, prompt: null, error: { code: event.code, message: event.detail } }
   }
 }
 
@@ -87,7 +88,12 @@ export function studyReducer(state: StudyState, action: StudyAction): StudyState
     case 'settled':
       return state.phase === 'working' ? { ...state, phase: 'ready' } : state
     case 'failed':
-      return { ...state, phase: state.phase === 'finished' ? 'finished' : 'ready', error: action.error }
+      return {
+        ...state,
+        phase: state.phase === 'finished' ? 'finished' : 'ready',
+        prompt: null,
+        error: action.error,
+      }
     case 'event':
       return applyEvent(state, action.event)
   }

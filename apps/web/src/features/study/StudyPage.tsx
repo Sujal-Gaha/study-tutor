@@ -36,8 +36,9 @@ export function StudyPage() {
     )
   }
 
+  const { prompt } = state
   const working = state.phase === 'working'
-  const streamingLesson = working && state.prompt === null && state.feedback.length === 0
+  const streamingLesson = working && prompt === null && state.feedback.length === 0
   return (
     <div className="flex flex-col gap-6">
       {state.topic && <TopicHeader topic={state.topic} />}
@@ -53,17 +54,17 @@ export function StudyPage() {
           {state.error.message}
         </Alert>
       )}
-      {state.prompt?.event === 'question' && (
+      {prompt?.event === 'question' && (
         <QuestionCard
-          key={state.prompt.index}
-          prompt={state.prompt}
+          key={prompt.index}
+          prompt={prompt}
           disabled={working}
-          onSubmit={(answer) => void send({ kind: 'answer', answer })}
+          onSubmit={(answer) => void send({ kind: 'answer', question_index: prompt.index, answer })}
         />
       )}
-      {state.prompt?.event === 'decision' && (
+      {prompt?.event === 'decision' && (
         <DecisionPanel
-          prompt={state.prompt}
+          prompt={prompt}
           disabled={working}
           onDecide={(action) => void send({ kind: 'decision', action })}
         />
