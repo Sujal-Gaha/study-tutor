@@ -40,3 +40,8 @@ class LLMOutputError(AppError):
 class LLMUnavailableError(AppError):
     status_code = 503
     code = "llm_unavailable"
+
+
+class PayloadTooLargeError(AppError):
+    status_code = 413
+    code = "payload_too_large"

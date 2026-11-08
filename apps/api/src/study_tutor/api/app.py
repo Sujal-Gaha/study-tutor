@@ -13,6 +13,7 @@ from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from study_tutor.api.app_state import Services
 from study_tutor.api.errors import ERROR_RESPONSES, register_error_handlers
 from study_tutor.api.routes import account, auth, documents, health, profile, progress, sessions
+from study_tutor.api.upload_limit import UploadLimitMiddleware
 from study_tutor.clock import Clock, utc_now
 from study_tutor.config import Settings, get_settings
 from study_tutor.db.database import Database
@@ -96,6 +97,8 @@ def create_app(
 
     app = FastAPI(title="Study Tutor API", version="0.1.0", lifespan=lifespan)
     register_error_handlers(app)
+    # Added first so it is innermost: refusals still pass through CORS and request logging.
+    app.add_middleware(UploadLimitMiddleware, max_upload_mb=settings.max_upload_mb)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,

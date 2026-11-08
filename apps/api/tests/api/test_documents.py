@@ -47,7 +47,8 @@ def test_rejects_bad_uploads(client: TestClient) -> None:
         "/api/documents", files={"file": ("a.txt", b"x" * (5 * 1024 * 1024 + 1), "text/plain")}
     )
 
-    assert [r.status_code for r in (unsupported, empty, too_big)] == [422, 422, 422]
+    assert [r.status_code for r in (unsupported, empty, too_big)] == [422, 422, 413]
+    assert too_big.json()["code"] == "payload_too_large"
     assert "5 MB" in too_big.json()["detail"]
     assert client.get("/api/documents").json() == []
 

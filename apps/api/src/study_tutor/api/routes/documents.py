@@ -4,21 +4,28 @@ from fastapi import APIRouter, UploadFile
 from starlette.concurrency import run_in_threadpool
 
 from study_tutor.api.deps import CurrentLearner, ServicesDep
+from study_tutor.api.errors import ErrorOut
 from study_tutor.api.models import DocumentOut
 from study_tutor.documents.chunking import split_text
 from study_tutor.documents.parsing import extract_text, safe_filename
-from study_tutor.errors import InvalidInputError, NotFoundError
+from study_tutor.errors import NotFoundError, PayloadTooLargeError
 from study_tutor.metrics import track
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
 
 
-@router.post("", status_code=201, response_model=DocumentOut, operation_id="uploadDocument")
+@router.post(
+    "",
+    status_code=201,
+    response_model=DocumentOut,
+    operation_id="uploadDocument",
+    responses={413: {"model": ErrorOut}},
+)
 async def upload_document(file: UploadFile, learner: CurrentLearner, services: ServicesDep) -> DocumentOut:
     limit_mb = services.settings.max_upload_mb
     data = await file.read(limit_mb * 1024 * 1024 + 1)
     if len(data) > limit_mb * 1024 * 1024:
-        raise InvalidInputError(f"Files must be {limit_mb} MB or smaller.")
+        raise PayloadTooLargeError(f"Files must be {limit_mb} MB or smaller.")
     filename = safe_filename(file.filename)
     text = await run_in_threadpool(extract_text, filename, data)
     chunks = split_text(text)
