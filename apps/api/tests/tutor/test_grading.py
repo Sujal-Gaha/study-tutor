@@ -148,9 +148,53 @@ def test_whitespace_only_misconception_is_dropped(blank: str) -> None:
     assert (feedback.misconception, feedback.hint) == (None, None)
 
 
-@pytest.mark.parametrize("placeholder", ["None", "N/A", "n/a", "- None", "**None**", "No hint", "-", "   "])
+_PLACEHOLDERS = [
+    "No hint needed",
+    "No hint is needed",
+    "No hint available",
+    "No hint required",
+    "No hint necessary",
+    "No hints provided",
+    "Nothing to report",
+    "Nothing found",
+    "Nothing detected",
+    "None at all",
+    "Not available",
+    "N-A",
+    "n / a",
+]
+
+
+@pytest.mark.parametrize(
+    "placeholder", ["None", "N/A", "n/a", "- None", "**None**", "No hint", "-", "   ", *_PLACEHOLDERS]
+)
 def test_placeholder_hints_are_dropped(placeholder: str) -> None:
     assert _graded((True, False), "Thinks a loop runs once.", hint=placeholder).hint is None
+
+
+@pytest.mark.parametrize("placeholder", _PLACEHOLDERS)
+def test_hint_style_placeholder_misconceptions_are_dropped(placeholder: str) -> None:
+    assert _graded((False,), placeholder).misconception is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "No hint needed, but consider ranges",
+        "No understanding of scope",
+        "None of the loop forms repeat",
+        "Nothing is returned by print, so the claim is wrong",
+        "Not converting the int before concatenation",
+        "N/A values break the sum",
+        "No base case causes infinite recursion",
+        "No errors are raised by integer division",
+        "Not available offline is a property of the cache",
+        "C++",
+        "-1",
+    ],
+)
+def test_real_hint_that_starts_like_a_placeholder_is_kept(text: str) -> None:
+    assert _graded((True, False), None, hint=text).hint == text
 
 
 def test_real_hint_is_kept() -> None:

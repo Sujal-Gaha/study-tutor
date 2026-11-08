@@ -90,3 +90,40 @@ async def test_opening_a_database_corrects_mastery_to_the_latest_score(
             "reset": 0,
             "borderline": 1,
         }
+
+
+async def _mastered_after_reopen(
+    settings: Settings, clock: FixedClock, attempts: int, last_score: float | None, mastered: int
+) -> int:
+    first = await Database.open(settings.database_path)
+    learner = await make_learner(first, clock)
+    async with first.transaction() as conn:
+        await conn.execute(
+            "INSERT INTO topics (id, learner_id, position, title, summary) VALUES ('t', ?, 0, 't', 's')",
+            (learner.id,),
+        )
+        await conn.execute(
+            "INSERT INTO topic_progress (learner_id, topic_id, attempts, last_score, best_score, mastered) "
+            "VALUES (?, 't', ?, ?, 1.0, ?)",
+            (learner.id, attempts, last_score, mastered),
+        )
+    await first.close()
+
+    reopened = await Database.open(settings.database_path)
+    async with reopened.transaction() as conn:
+        row = await (await conn.execute("SELECT mastered FROM topic_progress")).fetchone()
+    await reopened.close()
+    assert row is not None
+    return int(row["mastered"])
+
+
+async def test_opening_a_database_leaves_mastery_unchanged_when_attempts_have_no_last_score(
+    settings: Settings, clock: FixedClock
+) -> None:
+    assert await _mastered_after_reopen(settings, clock, attempts=1, last_score=None, mastered=1) == 1
+
+
+async def test_opening_a_database_leaves_mastery_unchanged_when_there_are_no_attempts(
+    settings: Settings, clock: FixedClock
+) -> None:
+    assert await _mastered_after_reopen(settings, clock, attempts=0, last_score=0.2, mastered=1) == 1

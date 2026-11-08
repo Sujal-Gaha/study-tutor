@@ -51,7 +51,7 @@ def test_borderline_pass_counts_as_a_repetition() -> None:
 
 
 def test_quality_ignores_float_noise_around_a_half() -> None:
-    mean = sum([1, 2 / 3, 1 / 3, 0]) / 4  # 0.49999999999999994, a half in everything but representation
+    mean = sum([1, 2 / 3, 1 / 3, 0]) / 4  # 0.49999999999999994, not 0.5
 
     assert mean < 0.5
     assert quality_from_score(mean) == 3

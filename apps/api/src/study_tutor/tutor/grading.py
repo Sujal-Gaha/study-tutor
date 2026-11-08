@@ -18,13 +18,18 @@ _NOUN = (
     r"(?:(?:significant|apparent|obvious|noticeable|major|clear) )?"
     r"(?:misconceptions?|errors?|mistakes?|hints?)"
 )
-_STATE = r"(?: (?:was|were|is|are))?(?: (?:detected|found|identified|observed|apparent|present))?"
+_STATE = (
+    r"(?: (?:was|were|is|are))?"
+    r"(?: (?:detected|found|identified|observed|apparent|present|needed|required|necessary|available|provided))?"
+)
+_TAIL = r"(?: (?:at all|to report))?"
 _WHERE = r"(?: (?:in|from) (?:the|this|their|your) (?:student'?s? )?(?:answer|response))?"
 
 # Small models fill the field with a "nothing here" marker instead of leaving it empty.
 _PLACEHOLDER = re.compile(
-    rf"none{_STATE}{_WHERE}|nothing|n[./]?a|null|nil|not applicable"
-    rf"|(?:there (?:are|is|were) )?no(?: {_NOUN}{_STATE}{_WHERE})?",
+    rf"none{_STATE}{_WHERE}{_TAIL}|nothing(?: (?:found|detected))?{_TAIL}|n(?: ?[./-] ?)?a|null|nil"
+    rf"|not (?:applicable|available)"
+    rf"|(?:there (?:are|is|were) )?no(?: {_NOUN}{_STATE}{_WHERE}{_TAIL})?",
     re.IGNORECASE,
 )
 _MARKUP = " \t\r\n-*_`[](){}#>\"'\u201c\u201d\u2018\u2019\u2022"

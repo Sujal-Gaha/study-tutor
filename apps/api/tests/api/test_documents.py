@@ -1,5 +1,6 @@
 import asyncio
 import socket
+import threading
 from typing import Any
 
 import httpx
@@ -100,6 +101,16 @@ def test_embedding_client_has_a_timeout(
 def test_stalled_embedding_server_fails_the_upload_after_the_timeout(
     settings: Settings, fake_model: FakeTutorModel
 ) -> None:
+    outcome: dict[str, Any] = {}
+
+    def upload_to(wired: Settings) -> None:
+        with TestClient(create_app(wired, model=fake_model)) as client:
+            signup(client)
+            outcome["response"] = client.post(
+                "/api/documents", files={"file": ("a.md", b"Some notes.", "text/markdown")}
+            )
+            outcome["documents"] = client.get("/api/documents").json()
+
     with socket.socket() as stalled:  # accepts connections into its backlog and never answers
         stalled.bind(("127.0.0.1", 0))
         stalled.listen()
@@ -109,16 +120,17 @@ def test_stalled_embedding_server_fails_the_upload_after_the_timeout(
                 "embedding_timeout_seconds": 0.3,
             }
         )
-        with TestClient(create_app(wired, model=fake_model)) as client:
-            signup(client)
-            response = client.post(
-                "/api/documents", files={"file": ("a.md", b"Some notes.", "text/markdown")}
-            )
-            documents = client.get("/api/documents").json()
+        # a daemon thread with a deadline turns a lost timeout into a failure instead of a hang
+        worker = threading.Thread(target=upload_to, args=(wired,), daemon=True)
+        worker.start()
+        worker.join(timeout=10)
+        # leaving the with block closes the socket, which also resets a stuck connection so the thread ends
+        assert not worker.is_alive(), "upload still waiting on the stalled embedding server after 10s"
 
+    response = outcome["response"]
     assert response.status_code == 503
     assert response.json()["code"] == "llm_unavailable"
-    assert documents == []
+    assert outcome["documents"] == []
 
 
 class StalledEmbeddings(DeterministicFakeEmbedding):
@@ -159,7 +171,7 @@ def _search_after_upload(
 def test_retrieval_cutoff_setting_reaches_the_store(
     settings: Settings, fake_model: FakeTutorModel, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # near is at cosine distance ~0.005 from the query and far at 1.0, so only the default cutoff drops far.
+    # near is at cosine distance ~0.005 from the query and far at 1.0, so the default cutoff keeps near and drops far.
     assert settings.retrieval_max_distance == 0.45
     assert _search_after_upload(settings, fake_model, monkeypatch) == ["near"]
 
