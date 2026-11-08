@@ -2,7 +2,6 @@ from io import BytesIO
 from pathlib import PurePosixPath, PureWindowsPath
 
 from pypdf import PdfReader
-from pypdf.errors import PdfReadError
 
 from study_tutor.errors import InvalidInputError
 
@@ -12,14 +11,15 @@ MAX_FILENAME = 200
 
 def safe_filename(name: str | None) -> str:
     base = PurePosixPath(PureWindowsPath(name or "").name).name.strip()
-    if not base:
+    if base in ("", ".", ".."):
         return "document"
     if len(base) <= MAX_FILENAME:
         return base
     stem, dot, suffix = base.rpartition(".")
-    if not dot:
+    keep = MAX_FILENAME - len(suffix) - 1
+    if not dot or keep < 1:
         return base[:MAX_FILENAME]
-    return stem[: MAX_FILENAME - len(suffix) - 1] + "." + suffix
+    return stem[:keep] + "." + suffix
 
 
 def _pdf_text(data: bytes) -> str:
@@ -28,7 +28,9 @@ def _pdf_text(data: bytes) -> str:
         if reader.is_encrypted:
             raise InvalidInputError("Encrypted PDFs are not supported.")
         return "\n\n".join(page.extract_text() or "" for page in reader.pages)
-    except (PdfReadError, ValueError, KeyError, TypeError) as exc:
+    except InvalidInputError:
+        raise
+    except Exception as exc:  # untrusted input: pypdf raises many unrelated exception types
         raise InvalidInputError("This PDF could not be read.") from exc
 
 

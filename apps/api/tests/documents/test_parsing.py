@@ -1,6 +1,8 @@
 import pytest
 from documents.pdf import make_pdf  # tests/ is on pythonpath
+from pypdf.errors import LimitReachedError
 
+from study_tutor.documents import parsing
 from study_tutor.documents.parsing import extract_text, safe_filename
 from study_tutor.errors import InvalidInputError
 
@@ -42,3 +44,37 @@ def test_rejects_bad_files(filename: str, data: bytes, message: str) -> None:
 )
 def test_safe_filename(raw: str | None, expected: str) -> None:
     assert safe_filename(raw) == expected
+
+
+@pytest.mark.parametrize(
+    "failure", [LimitReachedError("loop"), AttributeError("no setter"), RuntimeError("boom")]
+)
+def test_any_pdf_parser_failure_is_an_invalid_input(
+    monkeypatch: pytest.MonkeyPatch, failure: Exception
+) -> None:
+    def broken_reader(_stream: object) -> None:
+        raise failure
+
+    monkeypatch.setattr(parsing, "PdfReader", broken_reader)
+
+    with pytest.raises(InvalidInputError, match="could not be read"):
+        extract_text("notes.pdf", make_pdf("Loops"))
+
+
+def test_encrypted_pdf_is_rejected_with_its_own_message(monkeypatch: pytest.MonkeyPatch) -> None:
+    class EncryptedReader:
+        is_encrypted = True
+
+        def __init__(self, _stream: object) -> None:
+            pass
+
+    monkeypatch.setattr(parsing, "PdfReader", EncryptedReader)
+
+    with pytest.raises(InvalidInputError, match="Encrypted PDFs are not supported."):
+        extract_text("notes.pdf", make_pdf("Loops"))
+
+
+def test_safe_filename_never_exceeds_the_limit_and_rejects_dot_names() -> None:
+    assert len(safe_filename("x.tar." + "z" * 250)) <= 200
+    assert safe_filename("..") == "document"
+    assert safe_filename(".") == "document"
