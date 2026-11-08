@@ -1,11 +1,30 @@
-import type { components } from '@study-tutor/api-types'
+import { apiFetch } from './http.ts'
+import type {
+  HealthResponse,
+  LearnerOut,
+  ProfileOut,
+  ProgressOut,
+  SessionStartOut,
+  SessionView,
+} from './types.ts'
 
-export type HealthResponse = components['schemas']['HealthResponse']
+const json = (body: unknown): RequestInit => ({ body: JSON.stringify(body) })
 
-export async function getHealth(): Promise<HealthResponse> {
-  const response = await fetch('/api/health')
-  if (!response.ok) {
-    throw new Error(`Health check failed with status ${response.status}`)
-  }
-  return (await response.json()) as HealthResponse
+export const api = {
+  health: () => apiFetch<HealthResponse>('/api/health'),
+  me: () => apiFetch<LearnerOut>('/api/auth/me'),
+  register: (username: string, password: string) =>
+    apiFetch<LearnerOut>('/api/auth/register', { method: 'POST', ...json({ username, password }) }),
+  login: (username: string, password: string) =>
+    apiFetch<LearnerOut>('/api/auth/login', { method: 'POST', ...json({ username, password }) }),
+  logout: () => apiFetch<void>('/api/auth/logout', { method: 'POST' }),
+  getProfile: () => apiFetch<ProfileOut>('/api/profile'),
+  createProfile: (subject: string, goals: string) =>
+    apiFetch<ProfileOut>('/api/profile', { method: 'PUT', ...json({ subject, goals }) }),
+  getProgress: () => apiFetch<ProgressOut>('/api/progress'),
+  resetProgress: (scope: 'progress' | 'all') =>
+    apiFetch<void>(`/api/progress?scope=${scope}`, { method: 'DELETE' }),
+  deleteAccount: (password: string) => apiFetch<void>('/api/account', { method: 'DELETE', ...json({ password }) }),
+  startSession: () => apiFetch<SessionStartOut>('/api/sessions', { method: 'POST' }),
+  getSession: (sessionId: string) => apiFetch<SessionView>(`/api/sessions/${encodeURIComponent(sessionId)}`),
 }

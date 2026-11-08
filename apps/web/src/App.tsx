@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
-import { getHealth } from './api/client.ts'
+import { api } from './api/client.ts'
 
 function App() {
-  const health = useQuery({ queryKey: ['health'], queryFn: getHealth })
+  const health = useQuery({ queryKey: ['health'], queryFn: api.health })
 
   return (
     <main className="mx-auto flex min-h-svh max-w-2xl flex-col gap-4 px-4 py-12">
