@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fastapi import FastAPI
@@ -25,6 +26,7 @@ from study_tutor.tutor.service import TutorService
 
 TEST_SECRET = "test-secret-" + "x" * 32
 FIXTURES = Path(__file__).parent / "fixtures"
+PASSWORD = "correct horse"
 
 
 @pytest.fixture
@@ -136,3 +138,16 @@ async def open_service(
             yield TutorService(graph=compile_tutor_graph(saver), context=context, checkpointer=saver)
     finally:
         await database.close()
+
+
+def signup(client: TestClient, username: str = "ada", password: str = PASSWORD) -> dict[str, Any]:
+    client.cookies.clear()
+    response = client.post("/api/auth/register", json={"username": username, "password": password})
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def login(client: TestClient, username: str = "ada", password: str = PASSWORD) -> None:
+    client.cookies.clear()
+    response = client.post("/api/auth/login", json={"username": username, "password": password})
+    assert response.status_code == 200, response.text

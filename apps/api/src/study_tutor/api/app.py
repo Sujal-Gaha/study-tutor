@@ -11,7 +11,7 @@ from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 
 from study_tutor.api.app_state import Services
 from study_tutor.api.errors import ERROR_RESPONSES, register_error_handlers
-from study_tutor.api.routes import health
+from study_tutor.api.routes import auth, health
 from study_tutor.clock import Clock, utc_now
 from study_tutor.config import Settings, get_settings
 from study_tutor.db.database import Database
@@ -28,7 +28,7 @@ from study_tutor.tutor.service import TutorService
 
 http_logger = logging.getLogger("study_tutor.http")
 
-ROUTERS = [health.router]
+ROUTERS = [health.router, auth.router]
 
 
 def create_app(
