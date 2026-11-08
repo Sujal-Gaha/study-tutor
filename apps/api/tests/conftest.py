@@ -151,3 +151,9 @@ def login(client: TestClient, username: str = "ada", password: str = PASSWORD) -
     client.cookies.clear()
     response = client.post("/api/auth/login", json={"username": username, "password": password})
     assert response.status_code == 200, response.text
+
+
+def create_profile(client: TestClient) -> dict[str, Any]:
+    response = client.put("/api/profile", json={"subject": "Python", "goals": "Automate small tasks"})
+    assert response.status_code == 200, response.text
+    return response.json()

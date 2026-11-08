@@ -1,10 +1,11 @@
 """Request and response bodies that belong to the HTTP layer only."""
 
-from typing import Annotated
+from typing import Annotated, Self
 
 from pydantic import BaseModel, Field, StringConstraints, field_validator
 
-from study_tutor.tutor.schemas import OutputModel
+from study_tutor.db.profiles import Profile
+from study_tutor.tutor.schemas import OutputModel, TopicReason
 
 Username = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=3, max_length=32, pattern=r"^[A-Za-z0-9_.-]+$")
@@ -34,3 +35,61 @@ class LearnerOut(OutputModel):
     id: str
     username: str
     has_profile: bool
+
+
+class ProfileIn(BaseModel):
+    subject: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=100)]
+    goals: Annotated[str, StringConstraints(strip_whitespace=True, min_length=5, max_length=500)]
+
+
+class TopicOut(OutputModel):
+    id: str
+    position: int
+    title: str
+    summary: str
+
+
+class ProfileOut(OutputModel):
+    subject: str
+    goals: str
+    topics: list[TopicOut]
+
+    @classmethod
+    def from_profile(cls, profile: Profile) -> Self:
+        return cls(
+            subject=profile.subject,
+            goals=profile.goals,
+            topics=[
+                TopicOut(id=t.id, position=t.position, title=t.title, summary=t.summary)
+                for t in profile.topics
+            ],
+        )
+
+
+class TopicProgressOut(OutputModel):
+    topic_id: str
+    position: int
+    title: str
+    summary: str
+    attempts: int
+    last_score: float | None
+    best_score: float | None
+    mastered: bool
+    due_at: str | None
+    last_studied_at: str | None
+    review_due: bool
+    misconceptions: list[str]
+
+
+class RecommendationOut(OutputModel):
+    topic_id: str
+    title: str
+    reason: TopicReason
+
+
+class ProgressOut(OutputModel):
+    subject: str
+    topics: list[TopicProgressOut]
+    recommendation: RecommendationOut | None
+    mastered_count: int
+    total_topics: int
