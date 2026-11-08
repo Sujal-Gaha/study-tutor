@@ -67,4 +67,15 @@ CREATE TABLE IF NOT EXISTS attempts (
 
 CREATE INDEX IF NOT EXISTS idx_misconceptions_topic ON misconceptions (learner_id, topic_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_learner ON sessions (learner_id, status);
+
+CREATE TABLE IF NOT EXISTS documents (
+    id TEXT PRIMARY KEY,
+    learner_id TEXT NOT NULL REFERENCES learners(id) ON DELETE CASCADE,
+    filename TEXT NOT NULL,
+    size_bytes INTEGER NOT NULL,
+    chunk_count INTEGER NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_documents_learner ON documents (learner_id, created_at);
 """
