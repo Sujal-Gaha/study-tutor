@@ -59,11 +59,16 @@ class TutorContext:
 
 
 async def _choose_topic(
-    ctx: TutorContext, learner_id: str, done: list[str]
+    ctx: TutorContext, learner_id: str, done: list[str], promised: NextTopic | None = None
 ) -> tuple[TopicProgress, TopicReason] | None:
     if len(done) >= ctx.max_topics_per_session:
         return None
     topics = await ctx.progress.list_topics(learner_id)
+    if promised is not None and promised["topic_id"] not in done:
+        # The decision prompt named this topic; keep the promise unless the syllabus changed.
+        kept = next((t for t in topics if t.topic_id == promised["topic_id"]), None)
+        if kept is not None:
+            return kept, promised["reason"]
     recommendation = recommend_next(
         [status_from_progress(t) for t in topics], ctx.clock(), exclude=frozenset(done)
     )
@@ -87,7 +92,7 @@ async def _profile(ctx: TutorContext, learner_id: str) -> Profile:
 async def pick_topic(state: TutorState, runtime: Runtime[TutorContext]) -> TutorState:
     ctx = runtime.context
     done = state.get("topics_done", [])
-    choice = await _choose_topic(ctx, state["learner_id"], done)
+    choice = await _choose_topic(ctx, state["learner_id"], done, state.get("next_topic"))
     if choice is None:
         return {"topic": None, "finished_reason": _finish_reason(ctx, done)}
     progress, reason = choice

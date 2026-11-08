@@ -5,6 +5,7 @@ import pytest
 from conftest import TutorHarness
 from langgraph.types import Command, StateSnapshot
 
+from study_tutor.db.progress import QuestionScore, TopicResult
 from study_tutor.errors import LLMOutputError
 from study_tutor.tutor.graph import RECURSION_LIMIT
 from study_tutor.tutor.schemas import MCQuestion, question_adapter
@@ -117,6 +118,29 @@ async def test_review_adapts_to_past_results(harness: TutorHarness) -> None:
         "intro",
     )
     assert review.misconceptions
+
+
+async def test_continue_starts_the_topic_the_decision_promised(harness: TutorHarness) -> None:
+    topics = await harness.progress.list_topics(harness.learner_id)
+    loops = next(t for t in topics if t.title == "Loops")
+    old_session = await harness.sessions.create(harness.learner_id)
+    scores = tuple(QuestionScore(i, "mcq", 1.0) for i in range(3))
+    await harness.progress.record_topic_result(
+        harness.learner_id, TopicResult(old_session.id, loops.topic_id, scores, ())
+    )
+    session = await harness.sessions.create(harness.learner_id)
+    graph_input: Any = {"learner_id": harness.learner_id, "session_id": session.id, "topics_done": []}
+    _, state = await run(harness, graph_input, session.id)
+    while state.interrupts[0].value["event"] == "question":
+        question = state.values["questions"][state.interrupts[0].value["index"]]
+        _, state = await run(harness, Command(resume=answer_for(question, True)), session.id)
+    assert state.interrupts[0].value["next_topic"] == "Conditionals"
+
+    harness.clock.advance(days=30)  # the Loops review falls due while the decision waits
+    events, _ = await run(harness, Command(resume={"action": "continue"}), session.id)
+
+    started = next(e for e in events if e["event"] == "topic_started")
+    assert started["topic"]["title"] == "Conditionals"
 
 
 async def test_quiz_failure_leaves_session_resumable(harness: TutorHarness) -> None:
