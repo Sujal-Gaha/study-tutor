@@ -66,10 +66,10 @@ sequenceDiagram
   participant API as POST /api/sessions/{id}/advance
   participant S as TutorService
   participant G as LangGraph
-  UI->>API: {"kind":"answer","answer":{...}}
+  UI->>API: {"kind":"answer","question_index":N,"answer":{...}}
   API->>S: advance(learner, session, command)
   S->>G: aget_state (validate command vs pending interrupt)
-  S-->>API: 409/422 JSON if invalid (before streaming)
+  S-->>API: 409/422 JSON if invalid or stale (before streaming)
   S->>G: astream(Command(resume=answer), stream_mode=[custom, updates])
   G-->>UI: data: {"event":"feedback",...}
   G-->>UI: data: {"event":"question",...}  (next interrupt)

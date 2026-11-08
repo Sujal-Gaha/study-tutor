@@ -158,9 +158,9 @@ All routes need the session cookie except `/api/health`, register, login and log
 | `/api/progress` | GET, DELETE | Syllabus progress and recommendation, or reset it (`?scope=progress` or `all`) |
 | `/api/sessions` | POST | Start a study session or resume the open one |
 | `/api/sessions/{session_id}` | GET | Current session state: lesson, feedback and pending question |
-| `/api/sessions/{session_id}/advance` | POST | Send `start`, `answer` or `decision`; streams the tutor's events over SSE |
+| `/api/sessions/{session_id}/advance` | POST | Send `start`, `answer` (with the `question_index` being answered) or `decision`; streams the tutor's events over SSE |
 | `/api/account` | DELETE | Delete the account and all its data |
-| `/api/documents` | POST, GET | Upload a study document (multipart `file`), or list uploads |
+| `/api/documents` | POST, GET | Upload a study document (multipart `file`, refused with 413 above `TUTOR_MAX_UPLOAD_MB`), or list uploads |
 | `/api/documents/{document_id}` | DELETE | Delete a document and its vectors |
 
 ## Testing
@@ -208,6 +208,7 @@ Makefile          One entry point for setup, dev, test, lint, demo
 - **"The tutor model is unavailable"**: start Ollama and run `ollama pull qwen3:4b` (or the model in `TUTOR_OLLAMA_MODEL`). A similar message for the embedding model means `ollama pull nomic-embed-text`.
 - **Port 8000 is busy**: `make dev API_PORT=8010`.
 - **"This session is already working on a request"**: another request for the session is still running. Wait for it to finish or reload the page.
+- **"A study request is still running"** when resetting or deleting your account: a lesson or grading run is still in progress. Wait for it to finish, then try again.
 - **Reset all local data**: stop the server and delete `apps/api/data/`.
 
 ## Limitations
@@ -216,6 +217,10 @@ Makefile          One entry point for setup, dev, test, lint, demo
 - Short answers are graded by a small local model and can be wrong.
 - Set `TUTOR_COOKIE_SECURE=true` when serving over HTTPS.
 - There is no rate limiting on login.
+- Logging out does not revoke the stateless 7-day session token; it only clears the cookie.
+- Same-site pages, such as other apps on `localhost` ports, can send cookie-bearing requests to the API.
+- A deleted document's chunks can remain in an active session's checkpoint until that session ends or is reset.
+- Do not enable `LANGSMITH_TRACING`: it would export lesson, answer and feedback content.
 
 ## Evaluation
 
