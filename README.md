@@ -17,7 +17,7 @@ An AI study tutor that remembers each learner's progress across sessions. A lear
 
 - [uv](https://docs.astral.sh/uv/) (installs Python 3.13 for you)
 - Node.js 24+ and pnpm 11+
-- [Ollama](https://ollama.com/) with two models pulled:
+- [Ollama](https://ollama.com/), with the server running (`ollama serve` if it isn't a system service) and two models pulled:
 
 ```sh
 ollama pull qwen3:4b          # chat model (TUTOR_OLLAMA_MODEL)
@@ -199,11 +199,13 @@ Makefile          One entry point for setup, dev, test, lint, demo
 
 - `study_tutor.http` logs one JSON line per request: method, matched route, status and latency.
 - `study_tutor.metrics` logs one JSON line per tracked operation: operation name, learner, session and document ids, outcome or error code, latency, and LLM call, retry and failure counts.
-- Passwords, tokens, cookies, subjects, goals, answers, lesson text, quiz content and document text are never logged. Uvicorn tracebacks and aiosqlite statements are redacted or kept below DEBUG for the same reason.
+  The `advance` metric also logs the command kind (`start`, `answer`, and so on).
+- Unhandled-error log lines carry the exception type name plus the request method and path (or the session id for tutor-graph failures), never the message or any content.
+- Passwords, tokens, cookies, subjects, goals, answers, lesson text, quiz content and document text are never logged. Uvicorn tracebacks are reduced to the exception type name, and aiosqlite statement logging is suppressed (that logger is capped at INFO) for the same reason.
 
 ## Troubleshooting
 
-- **"The tutor model is unavailable"**: start Ollama and run `ollama pull qwen3:4b` (or the model in `TUTOR_OLLAMA_MODEL`). The same message for the embedding model means `ollama pull nomic-embed-text`.
+- **"The tutor model is unavailable"**: start Ollama and run `ollama pull qwen3:4b` (or the model in `TUTOR_OLLAMA_MODEL`). A similar message for the embedding model means `ollama pull nomic-embed-text`.
 - **Port 8000 is busy**: `make dev API_PORT=8010`.
 - **"This session is already working on a request"**: another request for the session is still running. Wait for it to finish or reload the page.
 - **Reset all local data**: stop the server and delete `apps/api/data/`.
