@@ -1,6 +1,6 @@
 import asyncio
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator, Callable
 from typing import Any, Literal, cast
 
 from langchain_core.runnables import RunnableConfig
@@ -61,6 +61,35 @@ def _to_event(part: StreamPart[Any, Any]) -> TutorEventModel | None:
         if interrupts:
             return prompt_adapter.validate_python(interrupts[0].value)
     return None
+
+
+class AdvanceStream:
+    """Event stream of one advance() call. It owns the session lock until it finishes or is closed.
+
+    An async generator that was never started does not run its `finally` on aclose() or garbage
+    collection, so this wrapper releases the lock itself in that case.
+    """
+
+    def __init__(self, events: AsyncGenerator[TutorEventModel], release: Callable[[], None]) -> None:
+        self._events = events
+        self._release = release
+        self._started = False
+
+    def __aiter__(self) -> "AdvanceStream":
+        return self
+
+    async def __anext__(self) -> TutorEventModel:
+        self._started = True
+        return await self._events.__anext__()
+
+    async def aclose(self) -> None:
+        if not self._started:
+            self._release()
+        await self._events.aclose()
+
+    def __del__(self) -> None:
+        if not self._started:
+            self._release()
 
 
 class TutorService:
@@ -149,7 +178,7 @@ class TutorService:
         learner_id: str,
         session_id: str,
         command: StartCommand | AnswerCommand | DecisionCommand,
-    ) -> AsyncIterator[TutorEventModel]:
+    ) -> AdvanceStream:
         session = await self._owned(learner_id, session_id)
         if session.status == "finished":
             raise ConflictError("This session has finished. Start a new one from your dashboard.")
@@ -159,17 +188,30 @@ class TutorService:
         if lock.locked():
             raise ConflictError("This session is already working on a request. Wait for it to finish.")
         await lock.acquire()  # uncontended, so this cannot suspend between the check and the acquire
-        return self._run(lock, graph_input, config, learner_id, session_id, command.kind)
+        released = False
+
+        def release() -> None:
+            nonlocal released
+            if released:
+                return
+            released = True
+            lock.release()
+            # advance() checks and acquires without awaiting, so nobody can be holding this lock now.
+            if self._locks.get(session_id) is lock:
+                del self._locks[session_id]
+
+        events = self._run(release, graph_input, config, learner_id, session_id, command.kind)
+        return AdvanceStream(events, release)
 
     async def _run(
         self,
-        lock: asyncio.Lock,
+        release: Callable[[], None],
         graph_input: GraphInput,
         config: RunnableConfig,
         learner_id: str,
         session_id: str,
         kind: str,
-    ) -> AsyncIterator[TutorEventModel]:
+    ) -> AsyncGenerator[TutorEventModel]:
         try:
             async with track(
                 "advance", learner_id=learner_id, session_id=session_id, command=kind
@@ -193,10 +235,7 @@ class TutorService:
                     logger.error("Tutor graph failed with %s (session %s)", type(exc).__name__, session_id)
                     yield ErrorEvent(code="internal_error", detail="Something went wrong. Please try again.")
         finally:
-            lock.release()
-            # advance() checks and acquires without awaiting, so nobody can be holding this lock now.
-            if self._locks.get(session_id) is lock:
-                del self._locks[session_id]
+            release()
 
     async def delete_threads(self, learner_id: str) -> None:
         for session_id in await self._context.sessions.list_ids(learner_id):

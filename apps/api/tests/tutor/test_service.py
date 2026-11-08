@@ -1,3 +1,4 @@
+import gc
 from collections.abc import AsyncIterator
 
 import pytest
@@ -190,3 +191,44 @@ async def test_delete_threads_removes_checkpoints(
         view = await service.view(learner.id, session.id)
 
     assert view.prompt is None and view.lesson == ""
+
+
+async def test_closing_an_unstarted_stream_releases_the_session(
+    settings: Settings, clock: FixedClock, fake_model: FakeTutorModel
+) -> None:
+    learner = await learner_with_profile(settings, clock, fake_model)
+    async with open_service(settings, clock, fake_model) as service:
+        session, _ = await service.start_or_resume(learner.id)
+        stream = await service.advance(learner.id, session.id, StartCommand())
+        await stream.aclose()
+
+        events = await collect(await service.advance(learner.id, session.id, StartCommand()))
+
+    assert isinstance(events[-1], QuestionEvent)
+
+
+async def test_dropping_an_unstarted_stream_releases_the_session(
+    settings: Settings, clock: FixedClock, fake_model: FakeTutorModel
+) -> None:
+    learner = await learner_with_profile(settings, clock, fake_model)
+    async with open_service(settings, clock, fake_model) as service:
+        session, _ = await service.start_or_resume(learner.id)
+        stream = await service.advance(learner.id, session.id, StartCommand())
+        del stream
+        gc.collect()
+
+        events = await collect(await service.advance(learner.id, session.id, StartCommand()))
+
+    assert isinstance(events[-1], QuestionEvent)
+
+
+async def test_session_can_advance_again_after_a_full_iteration(
+    settings: Settings, clock: FixedClock, fake_model: FakeTutorModel
+) -> None:
+    learner = await learner_with_profile(settings, clock, fake_model)
+    async with open_service(settings, clock, fake_model) as service:
+        session, _ = await service.start_or_resume(learner.id)
+        await collect(await service.advance(learner.id, session.id, StartCommand()))
+        events = await collect(await service.advance(learner.id, session.id, correct_mcq(fake_model, 0)))
+
+    assert events[0].event == "feedback"
