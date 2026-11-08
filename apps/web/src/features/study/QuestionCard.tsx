@@ -49,7 +49,7 @@ function MultipleChoice({ prompt, options, disabled, onSubmit }: MultipleChoiceP
         <div className="flex flex-col gap-2">
           {options.map((option, index) => (
             <label
-              key={option}
+              key={index}
               className="flex cursor-pointer items-center gap-3 rounded-md border border-slate-200 p-3 has-[:checked]:border-indigo-500 has-[:checked]:bg-indigo-50"
             >
               <input

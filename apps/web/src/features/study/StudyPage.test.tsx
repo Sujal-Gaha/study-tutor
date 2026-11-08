@@ -1,7 +1,7 @@
-import { screen } from '@testing-library/react'
-import { http, HttpResponse } from 'msw'
+import { screen, waitFor } from '@testing-library/react'
+import { delay, http, HttpResponse } from 'msw'
 import { expect, test } from 'vitest'
-import { correctFeedback, mcqEvent, sessionView, topic } from '../../test/fixtures.ts'
+import { correctFeedback, mcqEvent, progress, sessionView, topic } from '../../test/fixtures.ts'
 import { renderApp } from '../../test/render.tsx'
 import { server } from '../../test/server.ts'
 import { sseResponse } from '../../test/sse.ts'
@@ -100,4 +100,75 @@ test('unknown sessions link back to the dashboard', async () => {
 
   expect(await screen.findByRole('alert')).toHaveTextContent('Study session not found.')
   expect(screen.getByRole('link', { name: 'Back to dashboard' })).toBeInTheDocument()
+})
+
+test('returning to a session shows the current question without starting again', async () => {
+  server.use(
+    http.get('/api/sessions/S1', () => HttpResponse.json(sessionView())),
+    http.post('/api/sessions/S1/advance', () => sseResponse(lessonEvents)),
+  )
+  const { router } = renderApp('/study/S1')
+  expect(await screen.findByText('What does count = 3 do?')).toBeInTheDocument()
+
+  await router.navigate('/dashboard')
+  expect(await screen.findByRole('heading', { name: progress.subject })).toBeInTheDocument()
+
+  let posts = 0
+  server.use(
+    http.get('/api/sessions/S1', () => HttpResponse.json(sessionView({
+      topic, lesson: 'A variable names a value.', prompt: mcqEvent, needs_start: false,
+    }))),
+    http.post('/api/sessions/S1/advance', () => {
+      posts += 1
+      return HttpResponse.json({ detail: 'Waiting for your response.', code: 'conflict' }, { status: 409 })
+    }),
+  )
+  await router.navigate('/study/S1')
+
+  expect(await screen.findByText('What does count = 3 do?')).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(posts).toBe(0)
+})
+
+test('try again after a failed answer clears the error and keeps the question', async () => {
+  let posts = 0
+  server.use(
+    http.get('/api/sessions/S1', () => HttpResponse.json(sessionView({
+      topic, lesson: 'A variable names a value.', prompt: mcqEvent, needs_start: false,
+    }))),
+    http.post('/api/sessions/S1/advance', () => {
+      posts += 1
+      return sseResponse([{ event: 'error', code: 'llm_unavailable', detail: 'Grading failed.' }])
+    }),
+  )
+  const { user } = renderApp('/study/S1')
+
+  await user.click(await screen.findByRole('radio', { name: 'Stores 3' }))
+  await user.click(screen.getByRole('button', { name: 'Check answer' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Grading failed.')
+
+  await user.click(screen.getByRole('button', { name: 'Try again' }))
+
+  await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+  expect(screen.getByText('What does count = 3 do?')).toBeInTheDocument()
+  expect(posts).toBe(1)
+})
+
+test('shows that the tutor is working while an answer is graded', async () => {
+  server.use(
+    http.get('/api/sessions/S1', () => HttpResponse.json(sessionView({
+      topic, lesson: 'A variable names a value.', prompt: mcqEvent, needs_start: false,
+    }))),
+    http.post('/api/sessions/S1/advance', async () => {
+      await delay(100)
+      return sseResponse([{ event: 'feedback', feedback: correctFeedback }])
+    }),
+  )
+  const { user } = renderApp('/study/S1')
+
+  await user.click(await screen.findByRole('radio', { name: 'Stores 3' }))
+  await user.click(screen.getByRole('button', { name: 'Check answer' }))
+
+  expect(await screen.findByText('The tutor is thinking…')).toBeInTheDocument()
+  expect(await screen.findByRole('region', { name: 'Feedback for question 1' })).toBeInTheDocument()
 })

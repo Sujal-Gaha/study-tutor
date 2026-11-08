@@ -21,6 +21,8 @@ export function useStudySession(sessionId: string) {
     queryKey: queryKeys.session(sessionId),
     queryFn: () => api.getSession(sessionId),
     staleTime: Infinity,
+    // Dropped on unmount so every visit reads a fresh snapshot; a cached needs_start would re-send start.
+    gcTime: 0,
   })
 
   useEffect(() => {
@@ -57,7 +59,9 @@ export function useStudySession(sessionId: string) {
   const { refetch } = snapshot
   const retry = useCallback(async () => {
     const result = await refetch()
-    if (result.data?.needs_start) await send({ kind: 'start' })
+    if (!result.data) return
+    dispatch({ type: 'snapshot', view: result.data })
+    if (result.data.needs_start) await send({ kind: 'start' })
   }, [refetch, send])
 
   return {

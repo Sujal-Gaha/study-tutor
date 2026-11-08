@@ -59,7 +59,7 @@ export function StudyPage() {
         />
       )}
       {/* Task 24: decision panel and finished panel */}
-      {working && state.prompt === null && !streamingLesson && (
+      {working && !streamingLesson && (
         <p role="status" className="text-sm text-slate-500">The tutor is thinking…</p>
       )}
     </div>
