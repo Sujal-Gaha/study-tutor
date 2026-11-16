@@ -1,4 +1,4 @@
-"""Print the API's OpenAPI schema as JSON. Used by `make api-types`."""
+"""Print the API's OpenAPI schema as JSON. Used by `pnpm api-types`."""
 
 import json
 from typing import Any

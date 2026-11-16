@@ -49,4 +49,4 @@ def test_event_discriminators_are_required() -> None:
 
 
 def test_committed_schema_is_up_to_date() -> None:
-    assert json.loads(COMMITTED.read_text()) == build_schema(), "Run `make api-types` and commit the result."
+    assert json.loads(COMMITTED.read_text()) == build_schema(), "Run `pnpm api-types` and commit the result."
