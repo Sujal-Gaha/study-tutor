@@ -29,36 +29,38 @@ The embedding model is only needed when you upload documents. Lessons without do
 ## Quick start
 
 ```sh
-make setup    # uv sync, pnpm install, creates apps/api/.env and generates TUTOR_JWT_SECRET
-make dev      # API on http://127.0.0.1:8000, UI on http://localhost:5173
+pnpm run setup # uv sync, pnpm install, creates apps/api/.env and generates TUTOR_JWT_SECRET
+pnpm dev       # API on http://127.0.0.1:8000, UI on http://localhost:5173
 ```
 
-Open http://localhost:5173. The Vite dev server proxies `/api/*` to the backend, so the browser only talks to one origin. If port 8000 is taken, run `make dev API_PORT=8010`; the proxy follows it.
+Open http://localhost:5173. The Vite dev server proxies `/api/*` to the backend, so the browser only talks to one origin. If port 8000 is taken, run `API_PORT=8010 pnpm dev`; the proxy follows it.
 
-### Make targets
+### Commands
 
-| Target | What it does |
+| Command | What it does |
 |---|---|
-| `make setup` | `uv sync`, `pnpm install`, creates `apps/api/.env` from `.env.example` and appends a random `TUTOR_JWT_SECRET` |
-| `make dev` | Runs `dev-api` and `dev-web` together |
-| `make dev-api` | FastAPI with reload on `127.0.0.1:$(API_PORT)` (default 8000) |
-| `make dev-web` | Vite dev server on port 5173 |
-| `make test` | pytest and vitest |
-| `make lint` | ruff and oxlint |
-| `make typecheck` | `mypy --strict` and `tsc` |
-| `make api-types` | Regenerates `packages/api-types` from the API's OpenAPI schema |
-| `make demo` | Scripted session against the real Ollama model |
-| `make demo-fake` | The same scripted session with a fake model; no Ollama needed |
+| `pnpm run setup` | `uv sync`, `pnpm install`, creates `apps/api/.env` from `.env.example` and appends a random `TUTOR_JWT_SECRET` |
+| `pnpm dev` | Runs `dev:api` and `dev:web` together in parallel |
+| `pnpm dev:api` | FastAPI with reload on `127.0.0.1:$(API_PORT)` (default 8000) |
+| `pnpm dev:web` | Vite dev server on port 5173 |
+| `pnpm test` | pytest and vitest |
+| `pnpm lint` | ruff and oxlint |
+| `pnpm typecheck` | `mypy --strict` and `tsc` |
+| `pnpm api-types` | Regenerates `packages/api-types` from the API's OpenAPI schema |
+| `pnpm db:seed` | Seeds initial admin and user accounts into SQLite |
+| `pnpm db:reset` | Resets the SQLite databases and vector storage (pass `--seed` to re-seed) |
+| `pnpm demo` | Scripted session against the real Ollama model |
+| `pnpm demo:fake` | The same scripted session with a fake model; no Ollama needed |
 
-`API_PORT` overrides the API port for `dev`, `dev-api` and the web proxy: `make dev API_PORT=8010`.
+`API_PORT` overrides the API port for `dev`, `dev:api` and the web proxy: `API_PORT=8010 pnpm dev`.
 
 ## Demo
 
-`make demo-fake` runs one study session in two halves with a simulated process restart in between. It closes every connection, reopens the SQLite and checkpoint files from disk, and resumes at the pending question. `make demo` does the same against Ollama, so lesson and question text will differ per run.
+`pnpm demo:fake` runs one study session in two halves with a simulated process restart in between. It closes every connection, reopens the SQLite and checkpoint files from disk, and resumes at the pending question. `pnpm demo` does the same against Ollama, so lesson and question text will differ per run.
 
 ### Sample input/output
 
-`make demo-fake` (session id, review date and temp directory vary per run):
+`pnpm demo:fake` (session id, review date and temp directory vary per run):
 
 ````text
 Drafting a syllabus for Python programming…
@@ -130,7 +132,7 @@ Settings are read from `TUTOR_*` environment variables and `apps/api/.env`, only
 | `TUTOR_LLM_MAX_RETRIES` | `2` | Retries for invalid or failed model output (0 to 5) |
 | `TUTOR_DATABASE_PATH` | `data/tutor.db` | SQLite file for learners, progress and documents |
 | `TUTOR_CHECKPOINT_PATH` | `data/checkpoints.db` | SQLite file for LangGraph session checkpoints |
-| `TUTOR_JWT_SECRET` | none (required) | Signing key for session cookies, at least 32 characters. `make setup` generates one; never commit it. Example: `TUTOR_JWT_SECRET=<random string of 32+ characters>` |
+| `TUTOR_JWT_SECRET` | none (required) | Signing key for session cookies, at least 32 characters. `pnpm run setup` generates one; never commit it. Example: `TUTOR_JWT_SECRET=<random string of 32+ characters>` |
 | `TUTOR_JWT_TTL_MINUTES` | `10080` | Session cookie lifetime (7 days) |
 | `TUTOR_COOKIE_SECURE` | `false` | Set to `true` when serving over HTTPS |
 | `TUTOR_CORS_ORIGINS` | `["http://localhost:5173"]` | JSON list of allowed browser origins |
@@ -168,10 +170,10 @@ All routes need the session cookie except `/api/health`, register, login and log
 ## Testing
 
 ```sh
-make test         # pytest + vitest
-make lint         # ruff + oxlint
-make typecheck    # mypy --strict + tsc
-make api-types    # regenerate packages/api-types after changing API schemas
+pnpm test         # pytest + vitest
+pnpm lint         # ruff + oxlint
+pnpm typecheck    # mypy --strict + tsc
+pnpm api-types    # regenerate packages/api-types after changing API schemas
 ```
 
 Backend tests use a fake chat model and fake embeddings, so they need neither Ollama nor network access. `apps/api/tests/test_docs.py` fails if the architecture doc misses a graph node, or this README misses a setting or endpoint.
@@ -182,6 +184,7 @@ Backend tests use a fake chat model and fake embeddings, so they need neither Ol
 apps/
   api/            Python 3.13 · uv · FastAPI · LangGraph · SQLite · ChromaDB
     sample_data/  Profile and course used by the demo
+    scripts/      Setup and seeding scripts
     src/study_tutor/
       api/        Routes, models, dependencies, error handlers
       auth/       Password hashing, JWT cookies
@@ -194,7 +197,6 @@ apps/
 packages/
   api-types/      TypeScript types generated from the API's OpenAPI schema
 docs/             Architecture overview, design specs and implementation plans
-Makefile          One entry point for setup, dev, test, lint, demo
 ```
 
 ## Metrics and privacy
@@ -208,10 +210,10 @@ Makefile          One entry point for setup, dev, test, lint, demo
 ## Troubleshooting
 
 - **"The tutor model is unavailable"**: start Ollama and run `ollama pull qwen3:4b` (or the model in `TUTOR_OLLAMA_MODEL`). A similar message for the embedding model means `ollama pull nomic-embed-text`.
-- **Port 8000 is busy**: `make dev API_PORT=8010`.
+- **Port 8000 is busy**: `API_PORT=8010 pnpm dev`.
 - **"This session is already working on a request"**: another request for the session is still running. Wait for it to finish or reload the page.
 - **"A study request is still running"** when resetting or deleting your account: a lesson or grading run is still in progress. Wait for it to finish, then try again.
-- **Reset all local data**: stop the server and delete `apps/api/data/`.
+- **Reset all local data**: run `pnpm db:reset`.
 
 ## Limitations
 

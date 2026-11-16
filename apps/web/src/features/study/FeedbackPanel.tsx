@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { AnswerFeedback } from '../../api/types.ts'
 import { formatPercent } from '../../lib/format.ts'
+import { Markdown } from '../../components/Markdown.tsx'
 
 interface FeedbackPanelProps {
   feedback: AnswerFeedback
@@ -28,23 +29,34 @@ export function FeedbackPanel({ feedback, focusOnMount = false }: FeedbackPanelP
       >
         {feedback.correct ? 'Correct' : 'Not quite'} · {formatPercent(feedback.score)}
       </h2>
-      <p className="mt-2">{feedback.explanation}</p>
+      <div className="mt-2">
+        <Markdown content={feedback.explanation} inline />
+      </div>
       {feedback.misconception && (
-        <p className="mt-2"><strong>Watch out:</strong> {feedback.misconception}</p>
+        <div className="mt-2">
+          <strong>Watch out:</strong> <Markdown content={feedback.misconception} inline />
+        </div>
       )}
       {feedback.criteria.length > 0 && (
         <ul className="mt-3 flex flex-col gap-1 text-sm">
           {feedback.criteria.map((criterion) => (
             <li key={criterion.criterion}>
-              <strong>{criterion.met ? 'Met' : 'Missing'}:</strong> {criterion.criterion}
+              <strong>{criterion.met ? 'Met' : 'Missing'}:</strong>{' '}
+              <Markdown content={criterion.criterion} inline />
               {criterion.comment ? ` (${criterion.comment})` : ''}
             </li>
           ))}
         </ul>
       )}
-      {feedback.hint && <p className="mt-2 text-sm"><strong>Hint:</strong> {feedback.hint}</p>}
+      {feedback.hint && (
+        <div className="mt-2 text-sm">
+          <strong>Hint:</strong> <Markdown content={feedback.hint} inline />
+        </div>
+      )}
       {!feedback.correct && (
-        <p className="mt-2 text-sm"><strong>Model answer:</strong> {feedback.correct_answer}</p>
+        <div className="mt-2 text-sm">
+          <strong>Model answer:</strong> <Markdown content={feedback.correct_answer} inline />
+        </div>
       )}
     </section>
   )

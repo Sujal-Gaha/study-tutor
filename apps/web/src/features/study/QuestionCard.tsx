@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import type { Answer, QuestionEvent } from '../../api/types.ts'
 import { Button } from '../../components/ui/Button.tsx'
 import { TextArea } from '../../components/ui/TextArea.tsx'
+import { Markdown } from '../../components/Markdown.tsx'
 
 interface QuestionCardProps {
   prompt: QuestionEvent
@@ -60,7 +61,9 @@ function MultipleChoice({ prompt, options, disabled, onSubmit }: MultipleChoiceP
   return (
     <form onSubmit={submit}>
       <fieldset disabled={disabled} className="min-w-0">
-        <legend className="mb-3 max-w-full font-medium text-slate-900">{prompt}</legend>
+        <legend className="mb-3 max-w-full font-medium text-slate-900">
+          <Markdown content={prompt} inline />
+        </legend>
         <div className="flex flex-col gap-2">
           {options.map((option, index) => (
             <label
@@ -75,7 +78,9 @@ function MultipleChoice({ prompt, options, disabled, onSubmit }: MultipleChoiceP
                 onChange={() => setSelected(index)}
                 className="h-4 w-4 shrink-0 accent-indigo-600"
               />
-              <span className="min-w-0">{option}</span>
+              <span className="min-w-0">
+                <Markdown content={option} inline />
+              </span>
             </label>
           ))}
         </div>
@@ -103,11 +108,17 @@ function ShortAnswerInput({ prompt, criteria, disabled, onSubmit }: ShortAnswerI
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
-      <p className="font-medium text-slate-900">{prompt}</p>
+      <div className="font-medium text-slate-900">
+        <Markdown content={prompt} inline />
+      </div>
       <div className="text-sm text-slate-600">
         <p>Your answer will be checked for:</p>
         <ul className="list-disc pl-5">
-          {criteria.map((criterion) => <li key={criterion}>{criterion}</li>)}
+          {criteria.map((criterion) => (
+            <li key={criterion}>
+              <Markdown content={criterion} inline />
+            </li>
+          ))}
         </ul>
       </div>
       <TextArea

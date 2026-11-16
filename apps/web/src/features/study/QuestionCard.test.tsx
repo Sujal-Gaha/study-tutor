@@ -29,3 +29,16 @@ test('does not take focus unless asked', () => {
 
   expect(document.body).toHaveFocus()
 })
+
+test('renders math notations in mcq prompt and options', () => {
+  const mathPrompt = {
+    ...mcqEvent,
+    question: {
+      kind: 'mcq' as const,
+      prompt: 'What is $y = wx + b$?',
+      options: ['Option $\\alpha$', 'Option $\\beta$'],
+    },
+  }
+  const { container } = render(<QuestionCard prompt={mathPrompt} disabled={false} onSubmit={vi.fn()} />)
+  expect(container.querySelectorAll('.katex').length).toBeGreaterThanOrEqual(3)
+})

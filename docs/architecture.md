@@ -87,4 +87,4 @@ The command is validated against the pending interrupt before the response start
 
 ## Persistence and restart
 
-The checkpointer writes after every graph step. Restarting the API and calling `GET /api/sessions/{id}` returns the same lesson, feedback and pending question. `tests/api/test_restart.py` and `make demo-fake` both demonstrate this.
+The checkpointer writes after every graph step. Restarting the API and calling `GET /api/sessions/{id}` returns the same lesson, feedback and pending question. `tests/api/test_restart.py` and `pnpm demo:fake` both demonstrate this.

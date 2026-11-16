@@ -1,4 +1,4 @@
-import ReactMarkdown from 'react-markdown'
+import { Markdown } from '../../components/Markdown.tsx'
 import type { SourceRef } from '../../api/types.ts'
 
 interface LessonViewProps {
@@ -14,7 +14,7 @@ export function LessonView({ lesson, streaming, sources }: LessonViewProps) {
       <h2 className="sr-only">Lesson</h2>
       <div className="lesson text-slate-800">
         {/* Images would make the browser fetch URLs chosen by the model. */}
-        <ReactMarkdown disallowedElements={['img']}>{lesson}</ReactMarkdown>
+        <Markdown content={lesson} />
       </div>
       {streaming && <p role="status" className="mt-3 text-sm text-slate-500">Writing your lesson…</p>}
       {sources.length > 0 && (
