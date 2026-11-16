@@ -16,3 +16,17 @@ test('never renders images, so lesson output cannot trigger external requests', 
   expect(container.querySelector('img')).toBeNull()
   expect(screen.getByText('After.')).toBeInTheDocument()
 })
+
+test('renders inline and block mathematical notation using KaTeX', () => {
+  const { container } = render(
+    <LessonView
+      lesson={'Consider model $y = wx + b$ and loss:\n\n$$\n\\frac{\\partial L}{\\partial w} = 2(y - t)x\n$$'}
+      streaming={false}
+      sources={[]}
+    />,
+  )
+
+  const katexElements = container.querySelectorAll('.katex')
+  expect(katexElements.length).toBeGreaterThanOrEqual(2)
+  expect(container.querySelector('.katex-display')).not.toBeNull()
+})

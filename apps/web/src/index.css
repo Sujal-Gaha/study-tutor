@@ -1,7 +1,15 @@
 @import 'tailwindcss';
+@import 'katex/dist/katex.min.css';
 
 body {
   @apply bg-slate-50 text-slate-900 antialiased;
+}
+
+/* Allow horizontal scrolling for large display math on smaller viewports */
+.katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.25rem 0;
 }
 
 /* Model output can hold long URLs or identifiers with no break points; they must wrap on a phone. */
