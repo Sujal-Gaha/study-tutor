@@ -10,6 +10,8 @@ import shutil
 import sys
 from pathlib import Path
 
+from study_tutor.db.database import Database
+
 API_DIR = Path(__file__).resolve().parent.parent
 SRC_DIR = API_DIR / "src"
 SCRIPTS_DIR = API_DIR / "scripts"
@@ -17,8 +19,6 @@ SCRIPTS_DIR = API_DIR / "scripts"
 for directory in (SRC_DIR, SCRIPTS_DIR):
     if str(directory) not in sys.path:
         sys.path.insert(0, str(directory))
-
-from study_tutor.db.database import Database  # noqa: E402
 
 
 def _remove_sqlite_files(base_path: Path) -> list[str]:
@@ -90,17 +90,25 @@ def main() -> None:
 
     env_ckpt = os.environ.get("TUTOR_CHECKPOINT_PATH")
     if env_ckpt:
-        checkpoint_path = Path(env_ckpt) if Path(env_ckpt).is_absolute() else (API_DIR / env_ckpt)
+        checkpoint_path = (
+            Path(env_ckpt) if Path(env_ckpt).is_absolute() else (API_DIR / env_ckpt)
+        )
     else:
         checkpoint_path = data_dir / "checkpoints.db"
 
     env_chroma = os.environ.get("TUTOR_CHROMA_PATH")
     if env_chroma:
-        chroma_path = Path(env_chroma) if Path(env_chroma).is_absolute() else (API_DIR / env_chroma)
+        chroma_path = (
+            Path(env_chroma)
+            if Path(env_chroma).is_absolute()
+            else (API_DIR / env_chroma)
+        )
     else:
         chroma_path = data_dir / "chroma"
 
-    parser = argparse.ArgumentParser(description="Reset the Study Tutor SQLite database and storage.")
+    parser = argparse.ArgumentParser(
+        description="Reset the Study Tutor SQLite database and storage."
+    )
     parser.add_argument(
         "--db-path",
         default=str(db_path),
