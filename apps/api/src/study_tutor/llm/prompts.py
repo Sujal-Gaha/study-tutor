@@ -84,7 +84,8 @@ def lesson_messages(request: LessonRequest) -> list[BaseMessage]:
     words = LESSON_WORDS[request.topic.difficulty]
     return _messages(
         f"Write a short lesson in Markdown (at most {words} words) for the topic below. "
-        "Include one worked example. Do not include quiz questions.\n\n"
+        "Include one worked example. Ensure any Markdown tables or lists are separated by blank lines. "
+        "Do not include quiz questions.\n\n"
         + _learner_block(request.subject, request.goals)
         + "\n\n"
         + _topic_block(request.topic)

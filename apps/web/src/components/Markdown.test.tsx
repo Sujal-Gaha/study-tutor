@@ -44,4 +44,26 @@ describe('Markdown component', () => {
     const { container } = render(<Markdown content="![alt](https://example.com/tracking.png)" />)
     expect(container.querySelector('img')).toBeNull()
   })
+
+  it('renders GFM tables', () => {
+    const markdown = '| Header A | Header B |\n| -------- | -------- |\n| Val 1 | Val 2 |'
+    const { container } = render(<Markdown content={markdown} />)
+    expect(container.querySelector('table')).not.toBeNull()
+    expect(container.querySelector('th')?.textContent).toBe('Header A')
+    expect(container.querySelector('td')?.textContent).toBe('Val 1')
+  })
+
+  it('renders GFM tables even without a preceding blank line after text', () => {
+    const markdown = `Payoff Table:
+| | B Cooperates | B Defects
+|---------|----------------|------------
+| **A Cooperates** | (1, 1) | (3, 0)
+| **A Defects** | (0, 3) | (2, 2)`
+
+    const { container } = render(<Markdown content={markdown} />)
+    expect(container.querySelector('table')).not.toBeNull()
+    const cells = container.querySelectorAll('td')
+    expect(cells.length).toBe(6)
+    expect(cells[0].textContent).toBe('A Cooperates')
+  })
 })
