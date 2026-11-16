@@ -56,6 +56,151 @@ def test_rubric_score_is_computed_from_met_criteria() -> None:
     assert feedback.correct_answer == question.reference_answer
 
 
+def _graded(met: tuple[bool, ...], misconception: str | None, hint: str | None = None) -> AnswerFeedback:
+    question = ShortAnswerQuestion(
+        prompt="Explain loops.",
+        rubric=[RubricCriterion(description=f"Point {i}") for i in range(len(met))],
+        reference_answer="A loop repeats while a condition holds.",
+    )
+    grade = RubricGrade(
+        criteria=[CriterionResult(criterion="x", met=m, comment="ok") for m in met],
+        explanation="You described repetition and the stop condition.",
+        misconception=misconception,
+        hint=hint,
+    )
+    return feedback_from_rubric(0, question, grade)
+
+
+@pytest.mark.parametrize(
+    "placeholder",
+    [
+        "None",
+        "none.",
+        "N/A",
+        "n/a",
+        "NA",
+        "null",
+        "Nil",
+        " No misconception ",
+        "No misconceptions.",
+        "no misconception detected",
+        "Not applicable",
+        '"none"',
+        "",
+        "Nothing",
+        "No errors",
+        "No mistakes",
+        "There are no misconceptions",
+        "No misconceptions were detected",
+        "No apparent misconceptions",
+        "No significant misconceptions",
+        "None observed",
+        "No misconception identified in the answer",
+        "- None",
+        "(none)",
+        "[none]",
+        "**None**",
+        "`None`",
+        "N.A.",
+        "-",
+        "...",
+    ],
+)
+def test_placeholder_misconceptions_are_dropped(placeholder: str) -> None:
+    assert _graded((True, False), placeholder).misconception is None
+
+
+def test_real_misconception_is_kept_when_the_answer_is_incomplete() -> None:
+    feedback = _graded((True, False), " Thinks a loop runs once. ")
+    assert feedback.misconception == "Thinks a loop runs once."
+
+
+@pytest.mark.parametrize("text", ["Thinks a loop runs once.", "None"])
+def test_misconception_is_dropped_when_every_criterion_is_met(text: str) -> None:
+    assert _graded((True, True), text).misconception is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "None of the loop forms repeat",
+        "Student thinks no misconceptions exist",
+        "Thinks range(5) includes 5",
+        "No understanding that lists are mutable",
+    ],
+)
+def test_misconception_that_merely_mentions_a_placeholder_word_is_kept(text: str) -> None:
+    assert _graded((False,), text).misconception == text
+
+
+@pytest.mark.parametrize("blank", ["   ", "\n\t "])
+def test_whitespace_only_misconception_is_dropped(blank: str) -> None:
+    question = short()
+    grade = RubricGrade.model_construct(  # skips the schema's own stripping, which would hide the gap
+        criteria=[CriterionResult(criterion="x", met=False, comment="ok") for _ in question.rubric],
+        explanation="You described repetition and the stop condition.",
+        misconception=blank,
+        hint=blank,
+    )
+
+    feedback = feedback_from_rubric(0, question, grade)
+
+    assert (feedback.misconception, feedback.hint) == (None, None)
+
+
+_PLACEHOLDERS = [
+    "No hint needed",
+    "No hint is needed",
+    "No hint available",
+    "No hint required",
+    "No hint necessary",
+    "No hints provided",
+    "Nothing to report",
+    "Nothing found",
+    "Nothing detected",
+    "None at all",
+    "Not available",
+    "N-A",
+    "n / a",
+]
+
+
+@pytest.mark.parametrize(
+    "placeholder", ["None", "N/A", "n/a", "- None", "**None**", "No hint", "-", "   ", *_PLACEHOLDERS]
+)
+def test_placeholder_hints_are_dropped(placeholder: str) -> None:
+    assert _graded((True, False), "Thinks a loop runs once.", hint=placeholder).hint is None
+
+
+@pytest.mark.parametrize("placeholder", _PLACEHOLDERS)
+def test_hint_style_placeholder_misconceptions_are_dropped(placeholder: str) -> None:
+    assert _graded((False,), placeholder).misconception is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "No hint needed, but consider ranges",
+        "No understanding of scope",
+        "None of the loop forms repeat",
+        "Nothing is returned by print, so the claim is wrong",
+        "Not converting the int before concatenation",
+        "N/A values break the sum",
+        "No base case causes infinite recursion",
+        "No errors are raised by integer division",
+        "Not available offline is a property of the cache",
+        "C++",
+        "-1",
+    ],
+)
+def test_real_hint_that_starts_like_a_placeholder_is_kept(text: str) -> None:
+    assert _graded((True, False), None, hint=text).hint == text
+
+
+def test_real_hint_is_kept() -> None:
+    assert _graded((True, False), None, hint="Try a two-line for loop.").hint == "Try a two-line for loop."
+
+
 def test_rubric_count_mismatch_is_invalid_output() -> None:
     grade = RubricGrade(
         criteria=[

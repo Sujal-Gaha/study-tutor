@@ -6,6 +6,7 @@ interface ConfirmDialogProps {
   title: string
   children: ReactNode
   confirmLabel: string
+  pendingLabel?: string
   pending?: boolean
   confirmDisabled?: boolean
   onConfirm: () => void
@@ -17,6 +18,7 @@ export function ConfirmDialog({
   title,
   children,
   confirmLabel,
+  pendingLabel,
   pending = false,
   confirmDisabled = false,
   onConfirm,
@@ -44,11 +46,11 @@ export function ConfirmDialog({
     >
       {open && (
         <>
-          <h2 id={titleId} className="text-lg font-semibold text-slate-900">{title}</h2>
+          <h2 id={titleId} className="text-lg font-semibold wrap-anywhere text-slate-900">{title}</h2>
           <div className="mt-2 flex flex-col gap-3 text-sm text-slate-700">{children}</div>
           <div className="mt-6 flex justify-end gap-3">
             <Button variant="secondary" onClick={onCancel} disabled={pending}>Cancel</Button>
-            <Button variant="danger" onClick={onConfirm} loading={pending} disabled={confirmDisabled}>
+            <Button variant="danger" onClick={onConfirm} loading={pending} loadingLabel={pendingLabel} disabled={confirmDisabled}>
               {confirmLabel}
             </Button>
           </div>

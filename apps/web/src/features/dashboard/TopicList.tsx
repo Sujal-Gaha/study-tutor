@@ -17,9 +17,9 @@ export function TopicList({ topics }: { topics: TopicProgressOut[] }) {
           const status = statusOf(topic)
           const titleId = `topic-${topic.topic_id}`
           return (
-            <li key={topic.topic_id} aria-labelledby={titleId} className="rounded-md border border-slate-200 bg-white p-4">
+            <li key={topic.topic_id} aria-labelledby={titleId} className="rounded-md border border-slate-200 bg-white p-4 wrap-anywhere">
               <div className="flex flex-wrap items-center gap-2">
-                <p id={titleId} className="font-medium">{topic.title}</p>
+                <p id={titleId} className="min-w-0 font-medium">{topic.title}</p>
                 <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${status.className}`}>{status.label}</span>
               </div>
               <p className="text-sm text-slate-600">{topic.summary}</p>
@@ -28,8 +28,8 @@ export function TopicList({ topics }: { topics: TopicProgressOut[] }) {
                 {topic.due_at && <span>Next review {formatDate(topic.due_at)}</span>}
               </div>
               {topic.misconceptions.length > 0 && (
-                <details className="mt-2 text-sm">
-                  <summary className="cursor-pointer text-slate-700">Things to watch ({topic.misconceptions.length})</summary>
+                <details className="mt-1 text-sm">
+                  <summary className="cursor-pointer py-3 text-slate-700">Things to watch ({topic.misconceptions.length})</summary>
                   <ul className="mt-1 list-disc pl-5 text-slate-600">
                     {topic.misconceptions.map((item) => <li key={item}>{item}</li>)}
                   </ul>

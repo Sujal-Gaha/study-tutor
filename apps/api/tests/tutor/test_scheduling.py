@@ -10,6 +10,16 @@ def test_quality_from_score(score: float, quality: int) -> None:
     assert quality_from_score(score) == quality
 
 
+@pytest.mark.parametrize(("score", "quality"), [(0.5, 3), (0.3, 2), (0.7, 4), (0.1, 1), (0.9, 5)])
+def test_quality_rounds_halves_up(score: float, quality: int) -> None:
+    assert quality_from_score(score) == quality
+
+
+def test_half_marks_pass_like_anything_above_them() -> None:
+    assert next_review(ReviewState(), 0.5).repetitions == 1
+    assert next_review(ReviewState(), 0.51).repetitions == 1
+
+
 def test_perfect_scores_grow_the_interval() -> None:
     first = next_review(ReviewState(), 1.0)
     second = next_review(first, 1.0)
@@ -38,3 +48,11 @@ def test_borderline_pass_counts_as_a_repetition() -> None:
     state = next_review(ReviewState(), 0.67)
     assert (state.repetitions, state.interval_days) == (1, 1)
     assert state.easiness == pytest.approx(2.36)
+
+
+def test_quality_ignores_float_noise_around_a_half() -> None:
+    mean = sum([1, 2 / 3, 1 / 3, 0]) / 4  # 0.49999999999999994, not 0.5
+
+    assert mean < 0.5
+    assert quality_from_score(mean) == 3
+    assert next_review(ReviewState(), mean).repetitions == 1

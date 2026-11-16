@@ -38,7 +38,12 @@ class ChromaMaterialStore:
     """One Chroma collection per learner. Chroma's client is synchronous, so calls run in a thread."""
 
     def __init__(
-        self, path: str, embeddings: Embeddings, *, embedding_model: str = "embedding model"
+        self,
+        path: str,
+        embeddings: Embeddings,
+        *,
+        embedding_model: str = "embedding model",
+        max_distance: float | None = None,
     ) -> None:
         # chromadb's type hints are looser than mypy --strict expects, so the client stays `Any` here.
         self._client: Any = chromadb.PersistentClient(
@@ -46,6 +51,9 @@ class ChromaMaterialStore:
         )
         self._embeddings = embeddings
         self._embedding_model = embedding_model
+        # Cosine distance (1 - similarity, 0..2). Nearest-neighbour search always returns k rows, so without
+        # a cutoff unrelated material is handed to the lesson as if it were a source.
+        self._max_distance = max_distance
 
     def _unavailable(self) -> LLMUnavailableError:
         return LLMUnavailableError(
@@ -85,10 +93,14 @@ class ChromaMaterialStore:
         except _CONNECTION_ERRORS as exc:
             raise self._unavailable() from exc
         result = await asyncio.to_thread(
-            collection.query, query_embeddings=[vector], n_results=min(k, available)
+            collection.query,
+            query_embeddings=[vector],
+            n_results=min(k, available),
+            include=["documents", "metadatas", "distances"],
         )
         documents = (result.get("documents") or [[]])[0]
         metadatas = (result.get("metadatas") or [[]])[0]
+        distances = (result.get("distances") or [[]])[0]
         return [
             SourceChunk(
                 document_id=str(meta.get("document_id", "")),
@@ -96,7 +108,8 @@ class ChromaMaterialStore:
                 chunk_index=_as_int(meta.get("chunk_index")),
                 text=str(text),
             )
-            for text, meta in zip(documents, metadatas, strict=True)
+            for text, meta, distance in zip(documents, metadatas, distances, strict=True)
+            if self._max_distance is None or distance <= self._max_distance
         ]
 
     async def delete_document(self, learner_id: str, document_id: str) -> None:

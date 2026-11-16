@@ -1,9 +1,11 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
+import { useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router'
 import { api } from '../../api/client.ts'
 import { queryKeys } from '../../app/queryKeys.ts'
 import { Alert } from '../../components/ui/Alert.tsx'
 import { Button } from '../../components/ui/Button.tsx'
+import { focusWasDropped } from '../../lib/focus.ts'
 import { REASON_LABELS } from '../../lib/labels.ts'
 import { TopicList } from './TopicList.tsx'
 
@@ -14,6 +16,15 @@ export function DashboardPage() {
     mutationFn: api.startSession,
     onSuccess: (session) => void navigate(`/study/${session.session_id}`),
   })
+  const heading = useRef<HTMLHeadingElement>(null)
+  const retryButton = useRef<HTMLButtonElement>(null)
+  // Try again unmounts with the alert, so focus would drop to <body>; only a retry moves focus.
+  const focusAfterRetry = useRef(false)
+  useEffect(() => {
+    if (!focusAfterRetry.current || progress.isPending) return
+    focusAfterRetry.current = false
+    if (focusWasDropped()) (progress.isError ? retryButton : heading).current?.focus()
+  }, [progress.isPending, progress.isError, progress.errorUpdatedAt])
 
   if (progress.isPending) return <p className="text-slate-600">Loading your progress…</p>
   if (progress.isError) {
@@ -21,7 +32,18 @@ export function DashboardPage() {
       <Alert
         tone="error"
         title="Could not load your progress"
-        action={<Button variant="secondary" onClick={() => void progress.refetch()}>Try again</Button>}
+        action={
+          <Button
+            ref={retryButton}
+            variant="secondary"
+            onClick={() => {
+              focusAfterRetry.current = true
+              void progress.refetch()
+            }}
+          >
+            Try again
+          </Button>
+        }
       >
         {progress.error.message}
       </Alert>
@@ -33,7 +55,13 @@ export function DashboardPage() {
   return (
     <div className="flex flex-col gap-8">
       <section className="flex flex-col gap-3">
-        <h1 className="text-2xl font-semibold">{data.subject}</h1>
+        <h1
+          ref={heading}
+          tabIndex={-1}
+          className="text-2xl font-semibold wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+        >
+          {data.subject}
+        </h1>
         <div
           role="progressbar"
           aria-label="Topics mastered"
@@ -50,7 +78,7 @@ export function DashboardPage() {
       <section data-testid="recommendation" className="flex flex-col gap-3 rounded-lg border border-indigo-200 bg-white p-5">
         <h2 className="text-lg font-semibold">Next up</h2>
         {data.recommendation ? (
-          <p>
+          <p className="wrap-anywhere">
             <span className="font-medium">{data.recommendation.title}</span>{' '}
             <span className="text-sm text-slate-600">· {REASON_LABELS[data.recommendation.reason]}</span>
           </p>
@@ -59,7 +87,9 @@ export function DashboardPage() {
         )}
         {start.isError && <Alert tone="error">{start.error.message}</Alert>}
         <div>
-          <Button onClick={() => start.mutate()} loading={start.isPending}>Study now</Button>
+          <Button onClick={() => start.mutate()} loading={start.isPending} loadingLabel="Starting your session…">
+            Study now
+          </Button>
         </div>
       </section>
 

@@ -24,6 +24,8 @@ export interface StudyState {
   completed: TopicCompleteEvent | null
   finishedReason: FinishReason | null
   error: UiError | null
+  // Whether the current run reached a question, decision, finish or error; a stale prompt cannot tell us.
+  reachedEnd: boolean
 }
 
 export type StudyAction =
@@ -32,6 +34,11 @@ export type StudyAction =
   | { type: 'request' }
   | { type: 'settled' }
   | { type: 'failed'; error: UiError }
+
+const STREAM_INCOMPLETE: UiError = {
+  code: 'stream_incomplete',
+  message: 'The connection closed before the tutor finished. Try again.',
+}
 
 export const initialStudyState: StudyState = {
   phase: 'loading',
@@ -43,6 +50,7 @@ export const initialStudyState: StudyState = {
   completed: null,
   finishedReason: null,
   error: null,
+  reachedEnd: false,
 }
 
 function applyEvent(state: StudyState, event: TutorEvent): StudyState {
@@ -52,18 +60,18 @@ function applyEvent(state: StudyState, event: TutorEvent): StudyState {
     case 'lesson_delta':
       return { ...state, lesson: state.lesson + event.text }
     case 'question':
-      return { ...state, prompt: event }
+      return { ...state, prompt: event, reachedEnd: true }
     case 'feedback':
       return { ...state, feedback: [...state.feedback, event.feedback], prompt: null }
     case 'topic_complete':
       return { ...state, completed: event }
     case 'decision':
-      return { ...state, prompt: event }
+      return { ...state, prompt: event, reachedEnd: true }
     case 'session_finished':
-      return { ...state, phase: 'finished', prompt: null, finishedReason: event.reason }
+      return { ...state, phase: 'finished', prompt: null, finishedReason: event.reason, reachedEnd: true }
     case 'error':
       // The question on screen may no longer match the server, so only "Try again" (a refetch) continues.
-      return { ...state, prompt: null, error: { code: event.code, message: event.detail } }
+      return { ...state, prompt: null, error: { code: event.code, message: event.detail }, reachedEnd: true }
   }
 }
 
@@ -84,15 +92,22 @@ export function studyReducer(state: StudyState, action: StudyAction): StudyState
       }
     }
     case 'request':
-      return { ...state, phase: 'working', error: null }
+      return { ...state, phase: 'working', error: null, reachedEnd: false }
     case 'settled':
-      return state.phase === 'working' ? { ...state, phase: 'ready' } : state
+      if (state.phase !== 'working') return state
+      // No question, decision, finish or error means the stream dropped.
+      // Clear the old prompt: the server may have moved on, so only Try again (a refetch) continues.
+      if (!state.reachedEnd && state.error === null) {
+        return { ...state, phase: 'ready', prompt: null, error: STREAM_INCOMPLETE }
+      }
+      return { ...state, phase: 'ready' }
     case 'failed':
       return {
         ...state,
         phase: state.phase === 'finished' ? 'finished' : 'ready',
         prompt: null,
         error: action.error,
+        reachedEnd: true,
       }
     case 'event':
       return applyEvent(state, action.event)

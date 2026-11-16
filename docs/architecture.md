@@ -45,7 +45,7 @@ flowchart TD
 | Node | Responsibility |
 |---|---|
 | `pick_topic` | Runs `recommend_next` (due reviews, then new topics, then weakest unmastered), skipping topics already studied this session. Sets difficulty and past misconceptions |
-| `retrieve` | Searches the learner's Chroma collection for the topic. Returns no sources when no documents are uploaded |
+| `retrieve` | Searches the learner's Chroma collection for the topic. Returns no sources when no documents are uploaded or no passage is within `TUTOR_RETRIEVAL_MAX_DISTANCE` |
 | `teach` | Streams a Markdown lesson (`lesson_delta` events) adapted to difficulty, misconceptions and sources |
 | `make_quiz` | Drafts 2 multiple-choice questions and 1 short-answer question (validated, retried) |
 | `ask` | `interrupt()` with the public question; resumes with the learner's answer |

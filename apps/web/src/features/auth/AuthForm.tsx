@@ -25,6 +25,8 @@ export function AuthForm({ mode }: AuthFormProps) {
     mutationFn: () =>
       mode === 'login' ? api.login(username.trim(), password) : api.register(username.trim(), password),
     onSuccess: (learner) => {
+      // A 401 only nulls `me`, so progress, documents and profile of the previous learner can still be cached.
+      queryClient.removeQueries()
       queryClient.setQueryData(queryKeys.me, learner)
       void navigate(learner.has_profile ? (from ?? '/dashboard') : '/onboarding', { replace: true })
     },
@@ -61,11 +63,13 @@ export function AuthForm({ mode }: AuthFormProps) {
           hint={isLogin ? undefined : '8 to 72 characters.'}
         />
         {submit.isError && <Alert tone="error">{submit.error.message}</Alert>}
-        <Button type="submit" loading={submit.isPending}>{isLogin ? 'Log in' : 'Create account'}</Button>
+        <Button type="submit" loading={submit.isPending} loadingLabel={isLogin ? 'Logging in…' : 'Creating your account…'}>
+          {isLogin ? 'Log in' : 'Create account'}
+        </Button>
       </form>
       <p className="text-sm text-slate-600">
         {isLogin ? 'New here? ' : 'Already have an account? '}
-        <Link to={isLogin ? '/register' : '/login'} state={location.state} className="text-indigo-700 underline">
+        <Link to={isLogin ? '/register' : '/login'} state={location.state} className="inline-flex min-h-11 min-w-11 items-center justify-center text-indigo-700 underline">
           {isLogin ? 'Create an account' : 'Log in'}
         </Link>
       </p>

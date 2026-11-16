@@ -34,15 +34,32 @@ class SessionRepo:
         self._db = db
         self._clock = clock
 
-    async def create(self, learner_id: str) -> StudySession:
+    async def _insert(self, conn: aiosqlite.Connection, learner_id: str) -> StudySession:
         now = to_iso(self._clock())
         session = StudySession(uuid4().hex, learner_id, "active", now, now)
-        async with self._db.transaction() as conn:
-            await conn.execute(
-                "INSERT INTO sessions (id, learner_id, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
-                (session.id, learner_id, session.status, now, now),
-            )
+        await conn.execute(
+            "INSERT INTO sessions (id, learner_id, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
+            (session.id, learner_id, session.status, now, now),
+        )
         return session
+
+    async def create(self, learner_id: str) -> StudySession:
+        async with self._db.transaction() as conn:
+            return await self._insert(conn, learner_id)
+
+    async def get_or_create_active(self, learner_id: str) -> tuple[StudySession, bool]:
+        """Return the active session, or start one. The flag is True only for the call that created it."""
+        async with self._db.transaction() as conn:
+            row = await (
+                await conn.execute(
+                    "SELECT * FROM sessions WHERE learner_id = ? AND status = 'active' "
+                    "ORDER BY created_at DESC LIMIT 1",
+                    (learner_id,),
+                )
+            ).fetchone()
+            if row:
+                return _to_session(row), False
+            return await self._insert(conn, learner_id), True
 
     async def get(self, learner_id: str, session_id: str) -> StudySession | None:
         async with self._db.transaction() as conn:

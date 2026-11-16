@@ -68,6 +68,19 @@ CREATE TABLE IF NOT EXISTS attempts (
 CREATE INDEX IF NOT EXISTS idx_misconceptions_topic ON misconceptions (learner_id, topic_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_learner ON sessions (learner_id, status);
 
+-- Databases from before the unique index below can hold several active sessions for one learner.
+-- Keep the newest (rowid breaks a created_at tie) so the index can be built; this runs on every open.
+UPDATE sessions SET status = 'finished'
+WHERE status = 'active' AND EXISTS (
+    SELECT 1 FROM sessions newer
+    WHERE newer.learner_id = sessions.learner_id AND newer.status = 'active'
+      AND (newer.created_at > sessions.created_at
+           OR (newer.created_at = sessions.created_at AND newer.rowid > sessions.rowid))
+);
+
+-- A learner has at most one active session, whatever the callers do concurrently.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_sessions_one_active ON sessions (learner_id) WHERE status = 'active';
+
 CREATE TABLE IF NOT EXISTS documents (
     id TEXT PRIMARY KEY,
     learner_id TEXT NOT NULL REFERENCES learners(id) ON DELETE CASCADE,

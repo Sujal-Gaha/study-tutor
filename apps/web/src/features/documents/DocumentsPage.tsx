@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { api } from '../../api/client.ts'
 import type { DocumentOut } from '../../api/types.ts'
 import { queryKeys } from '../../app/queryKeys.ts'
 import { Alert } from '../../components/ui/Alert.tsx'
 import { Button } from '../../components/ui/Button.tsx'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog.tsx'
+import { focusWasDropped } from '../../lib/focus.ts'
 import { formatDate } from '../../lib/format.ts'
 
 function formatSize(bytes: number): string {
@@ -17,8 +18,17 @@ export function DocumentsPage() {
   const fileInput = useRef<HTMLInputElement>(null)
   const [file, setFile] = useState<File | null>(null)
   const [pendingDelete, setPendingDelete] = useState<DocumentOut | null>(null)
+  const listHeading = useRef<HTMLHeadingElement>(null)
   const documents = useQuery({ queryKey: queryKeys.documents, queryFn: api.listDocuments })
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.documents })
+  const retryButton = useRef<HTMLButtonElement>(null)
+  // Try again unmounts with the alert, so focus would drop to <body>; only a retry moves focus.
+  const focusAfterRetry = useRef(false)
+  useEffect(() => {
+    if (!focusAfterRetry.current || documents.isPending) return
+    focusAfterRetry.current = false
+    if (focusWasDropped()) (documents.isError ? retryButton : listHeading).current?.focus()
+  }, [documents.isPending, documents.isError, documents.errorUpdatedAt])
 
   const upload = useMutation({
     mutationFn: (selected: File) => api.uploadDocument(selected),
@@ -33,6 +43,8 @@ export function DocumentsPage() {
     onSuccess: async () => {
       setPendingDelete(null)
       await refresh()
+      // The Delete button that opened the dialog is gone with its row, so focus would fall to the page.
+      listHeading.current?.focus()
     },
   })
 
@@ -57,32 +69,72 @@ export function DocumentsPage() {
           ref={fileInput}
           type="file"
           accept=".pdf,.md,.txt"
+          aria-describedby={upload.isError ? 'document-file-hint document-file-error' : 'document-file-hint'}
+          aria-invalid={upload.isError || undefined}
           onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-          className="text-sm"
+          className="min-h-11 max-w-full text-sm"
         />
-        <p className="text-xs text-slate-500">PDF, Markdown or plain text, up to 5 MB.</p>
-        {upload.isError && <Alert tone="error">{upload.error.message}</Alert>}
+        {/* The size limit is server configuration; a file over it is refused with the real number. */}
+        <p id="document-file-hint" className="text-xs text-slate-500">PDF, Markdown or plain text.</p>
+        {upload.isError && (
+          <div id="document-file-error">
+            <Alert tone="error">{upload.error.message}</Alert>
+          </div>
+        )}
         <div>
-          <Button type="submit" disabled={!file} loading={upload.isPending}>Upload</Button>
+          <Button type="submit" disabled={!file} loading={upload.isPending} loadingLabel="Uploading…">Upload</Button>
         </div>
       </form>
 
       <section aria-labelledby="documents-heading" className="flex flex-col gap-3">
-        <h2 id="documents-heading" className="text-lg font-semibold">Your documents</h2>
-        {documents.isPending && <p className="text-slate-600">Loading…</p>}
-        {documents.isError && <Alert tone="error">{documents.error.message}</Alert>}
-        {documents.data?.length === 0 && <p className="text-slate-600">No study material yet.</p>}
+        <h2
+          id="documents-heading"
+          ref={listHeading}
+          tabIndex={-1}
+          className="text-lg font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+        >
+          Your documents
+        </h2>
+        {documents.isPending && <p className="text-slate-600">Loading your study material…</p>}
+        {documents.isError && (
+          <Alert
+            tone="error"
+            title="Could not load your study material"
+            action={
+              <Button
+                ref={retryButton}
+                variant="secondary"
+                onClick={() => {
+                  focusAfterRetry.current = true
+                  void documents.refetch()
+                }}
+              >
+                Try again
+              </Button>
+            }
+          >
+            {documents.error.message}
+          </Alert>
+        )}
+        {documents.data?.length === 0 && (
+          <p className="text-slate-600">No study material yet. Upload a file above to add your first document.</p>
+        )}
         {documents.data && documents.data.length > 0 && (
           <ul aria-label="Your documents" className="flex flex-col gap-2">
             {documents.data.map((doc) => (
               <li key={doc.id} className="flex items-center justify-between gap-4 rounded-md border border-slate-200 bg-white p-4">
-                <div>
-                  <p className="font-medium">{doc.filename}</p>
+                <div className="min-w-0">
+                  <p className="font-medium wrap-anywhere">{doc.filename}</p>
                   <p className="text-xs text-slate-500">
                     {`${formatSize(doc.size_bytes)} · ${doc.chunk_count} sections · added ${formatDate(doc.created_at)}`}
                   </p>
                 </div>
-                <Button variant="secondary" aria-label={`Delete ${doc.filename}`} onClick={() => setPendingDelete(doc)}>
+                <Button
+                  variant="secondary"
+                  aria-label={`Delete ${doc.filename}`}
+                  onClick={() => setPendingDelete(doc)}
+                  className="shrink-0"
+                >
                   Delete
                 </Button>
               </li>
@@ -95,6 +147,7 @@ export function DocumentsPage() {
         open={pendingDelete !== null}
         title={`Delete ${pendingDelete?.filename ?? 'document'}?`}
         confirmLabel="Yes, delete"
+        pendingLabel="Deleting…"
         pending={remove.isPending}
         onConfirm={() => pendingDelete && remove.mutate(pendingDelete.id)}
         onCancel={() => setPendingDelete(null)}

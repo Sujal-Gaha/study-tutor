@@ -7,6 +7,7 @@ from typing import Self
 import aiosqlite
 
 from study_tutor.db.schema import SCHEMA
+from study_tutor.tutor.scheduling import MASTERY_THRESHOLD
 
 
 class Database:
@@ -25,6 +26,12 @@ class Database:
         await conn.execute("PRAGMA foreign_keys = ON")
         await conn.execute("PRAGMA journal_mode = WAL")
         await conn.executescript(SCHEMA)
+        # Rows from when mastery followed the best score can hold a stale flag; reset rows stay 0.
+        await conn.execute(
+            """UPDATE topic_progress SET mastered = (last_score >= ?)
+               WHERE attempts > 0 AND mastered != (last_score >= ?)""",
+            (MASTERY_THRESHOLD, MASTERY_THRESHOLD),
+        )
         await conn.commit()
         return cls(conn)
 

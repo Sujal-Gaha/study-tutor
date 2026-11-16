@@ -1,5 +1,5 @@
 import { screen, waitFor } from '@testing-library/react'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import { expect, test } from 'vitest'
 import { learner } from '../../test/fixtures.ts'
 import { renderApp } from '../../test/render.tsx'
@@ -101,4 +101,40 @@ test('delete account shows why it was refused while a study request is running',
 
   expect(await screen.findByText(busy.detail)).toBeInTheDocument()
   expect(router.state.location.pathname).toBe('/settings')
+})
+
+const hang = async () => {
+  await delay('infinite')
+  return new HttpResponse(null, { status: 204 })
+}
+
+test('reset says what it is doing while it runs', async () => {
+  server.use(http.delete('/api/progress', hang))
+  const { user } = renderApp('/settings')
+
+  await user.click(await screen.findByRole('button', { name: 'Reset progress' }))
+  await user.click(screen.getByRole('button', { name: 'Yes, reset' }))
+
+  expect(await screen.findByRole('button', { name: 'Resetting progress…' })).toBeDisabled()
+})
+
+test('start over says what it is doing while it runs', async () => {
+  server.use(http.delete('/api/progress', hang))
+  const { user } = renderApp('/settings')
+
+  await user.click(await screen.findByRole('button', { name: 'Start over' }))
+  await user.click(screen.getByRole('button', { name: 'Yes, start over' }))
+
+  expect(await screen.findByRole('button', { name: 'Starting over…' })).toBeDisabled()
+})
+
+test('delete account says what it is doing while it runs', async () => {
+  server.use(http.delete('/api/account', hang))
+  const { user } = renderApp('/settings')
+
+  await user.click(await screen.findByRole('button', { name: 'Delete account' }))
+  await user.type(screen.getByLabelText('Password'), 'correct horse')
+  await user.click(screen.getByRole('button', { name: 'Delete forever' }))
+
+  expect(await screen.findByRole('button', { name: 'Deleting your account…' })).toBeDisabled()
 })

@@ -20,7 +20,7 @@ export function TextArea({ label, error, hint, id, className = '', ...rest }: Te
         id={inputId}
         aria-invalid={error ? true : undefined}
         aria-describedby={[hintId, errorId].filter(Boolean).join(' ') || undefined}
-        className={`rounded-md border px-3 py-2 text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-600 ${error ? 'border-red-500' : 'border-slate-300'} ${className}`}
+        className={`rounded-md border bg-white px-3 py-2 text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-600 ${error ? 'border-red-500' : 'border-slate-500'} ${className}`}
         {...rest}
       />
       {hint && <p id={hintId} className="text-xs text-slate-500">{hint}</p>}

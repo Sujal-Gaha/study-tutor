@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import type { Answer, QuestionEvent } from '../../api/types.ts'
 import { Button } from '../../components/ui/Button.tsx'
 import { TextArea } from '../../components/ui/TextArea.tsx'
@@ -6,15 +6,30 @@ import { TextArea } from '../../components/ui/TextArea.tsx'
 interface QuestionCardProps {
   prompt: QuestionEvent
   disabled: boolean
+  focusOnMount?: boolean
   onSubmit: (answer: Answer) => void
 }
 
-export function QuestionCard({ prompt, disabled, onSubmit }: QuestionCardProps) {
+export function QuestionCard({ prompt, disabled, focusOnMount = false, onSubmit }: QuestionCardProps) {
   const headingId = useId()
+  const heading = useRef<HTMLHeadingElement>(null)
+  const focusAtMount = useRef(focusOnMount)
+  // The next question streams in right after the feedback, which has already taken focus so its result
+  // is read first. The question claims focus only when nothing holds it, as after Try again.
+  useEffect(() => {
+    const active = document.activeElement
+    if (focusAtMount.current && (active === null || active === document.body)) heading.current?.focus()
+  }, [])
+
   const { question } = prompt
   return (
-    <section aria-labelledby={headingId} className="rounded-lg border border-indigo-200 bg-white p-6">
-      <h2 id={headingId} className="mb-3 text-sm font-semibold uppercase tracking-wide text-indigo-700">
+    <section aria-labelledby={headingId} className="rounded-lg border border-indigo-200 bg-white p-6 wrap-anywhere">
+      <h2
+        id={headingId}
+        ref={heading}
+        tabIndex={-1}
+        className="mb-3 text-sm font-semibold uppercase tracking-wide text-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+      >
         Question {prompt.index + 1} of {prompt.total}
       </h2>
       {question.kind === 'mcq' ? (
@@ -44,8 +59,8 @@ function MultipleChoice({ prompt, options, disabled, onSubmit }: MultipleChoiceP
 
   return (
     <form onSubmit={submit}>
-      <fieldset disabled={disabled}>
-        <legend className="mb-3 font-medium text-slate-900">{prompt}</legend>
+      <fieldset disabled={disabled} className="min-w-0">
+        <legend className="mb-3 max-w-full font-medium text-slate-900">{prompt}</legend>
         <div className="flex flex-col gap-2">
           {options.map((option, index) => (
             <label
@@ -58,9 +73,9 @@ function MultipleChoice({ prompt, options, disabled, onSubmit }: MultipleChoiceP
                 value={index}
                 checked={selected === index}
                 onChange={() => setSelected(index)}
-                className="h-4 w-4 accent-indigo-600"
+                className="h-4 w-4 shrink-0 accent-indigo-600"
               />
-              <span>{option}</span>
+              <span className="min-w-0">{option}</span>
             </label>
           ))}
         </div>

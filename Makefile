@@ -9,6 +9,8 @@ setup:
 	cd $(API_DIR) && uv sync
 	pnpm install
 	@test -f $(API_DIR)/.env || cp $(API_DIR)/.env.example $(API_DIR)/.env
+	@# .env holds the JWT signing secret: anyone who can read it can forge a login.
+	@chmod 600 $(API_DIR)/.env
 	@grep -q '^TUTOR_JWT_SECRET=' $(API_DIR)/.env || \
 		echo "TUTOR_JWT_SECRET=$$(cd $(API_DIR) && uv run python -c 'import secrets; print(secrets.token_urlsafe(48))')" >> $(API_DIR)/.env
 
