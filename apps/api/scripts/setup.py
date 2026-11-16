@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import re
 import secrets
 import subprocess
 from pathlib import Path
@@ -28,7 +29,7 @@ def setup_env() -> None:
     env_file.chmod(0o600)
 
     content = env_file.read_text()
-    if "TUTOR_JWT_SECRET=" not in content:
+    if not re.search(r"^TUTOR_JWT_SECRET=\S+", content, re.MULTILINE):
         print("Generating secure TUTOR_JWT_SECRET...")
         secret = secrets.token_urlsafe(48)
         with env_file.open("a") as f:

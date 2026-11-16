@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "setup": "python3 scripts/setup.py",
+    "setup": "python scripts/setup.py",
     "dev": "uv run uvicorn study_tutor.main:create_app --factory --reload --host 127.0.0.1 --port ${API_PORT:-8000}",
     "test": "uv run pytest",
     "lint": "uv run ruff check . && uv run ruff format --check .",
