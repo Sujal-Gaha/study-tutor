@@ -9,16 +9,17 @@ import os
 import sys
 from pathlib import Path
 
+from study_tutor.auth.passwords import hash_password
+from study_tutor.clock import utc_now
+from study_tutor.db.database import Database
+from study_tutor.db.learners import LearnerRepo
+
 # Ensure apps/api/src is on the import path if run outside uv
 API_DIR = Path(__file__).resolve().parent.parent
 SRC_DIR = API_DIR / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from study_tutor.auth.passwords import hash_password  # noqa: E402
-from study_tutor.clock import utc_now  # noqa: E402
-from study_tutor.db.database import Database  # noqa: E402
-from study_tutor.db.learners import LearnerRepo  # noqa: E402
 
 # Static credentials defined directly in the file as requested
 ACCOUNTS_TO_SEED = [

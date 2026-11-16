@@ -48,6 +48,7 @@ Open http://localhost:5173. The Vite dev server proxies `/api/*` to the backend,
 | `pnpm typecheck` | `mypy --strict` and `tsc` |
 | `pnpm api-types` | Regenerates `packages/api-types` from the API's OpenAPI schema |
 | `pnpm db:seed` | Seeds initial admin and user accounts into SQLite |
+| `pnpm db:reset` | Resets the SQLite databases and vector storage (pass `--seed` to re-seed) |
 | `pnpm demo` | Scripted session against the real Ollama model |
 | `pnpm demo:fake` | The same scripted session with a fake model; no Ollama needed |
 
@@ -212,7 +213,7 @@ docs/             Architecture overview, design specs and implementation plans
 - **Port 8000 is busy**: `API_PORT=8010 pnpm dev`.
 - **"This session is already working on a request"**: another request for the session is still running. Wait for it to finish or reload the page.
 - **"A study request is still running"** when resetting or deleting your account: a lesson or grading run is still in progress. Wait for it to finish, then try again.
-- **Reset all local data**: stop the server and delete `apps/api/data/`.
+- **Reset all local data**: run `pnpm db:reset`.
 
 ## Limitations
 

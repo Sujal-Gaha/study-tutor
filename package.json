@@ -22,6 +22,7 @@
     "typecheck:web": "pnpm --filter @study-tutor/web typecheck",
     "api-types": "pnpm --filter @study-tutor/api openapi:dump && pnpm --filter @study-tutor/api-types generate",
     "db:seed": "pnpm --filter @study-tutor/api db:seed",
+    "db:reset": "pnpm --filter @study-tutor/api db:reset",
     "demo": "pnpm --filter @study-tutor/api demo",
     "demo:fake": "pnpm --filter @study-tutor/api demo:fake"
   }
