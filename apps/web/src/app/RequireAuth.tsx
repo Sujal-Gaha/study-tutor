@@ -25,7 +25,7 @@ export function RequireAuth() {
     if (focusWasDropped()) focusRegion(main)
   }, [me.isPending, me.isError, me.errorUpdatedAt, location.pathname])
 
-  if (me.isPending) return <p className="p-8 text-slate-600">Loading your account…</p>
+  if (me.isPending) return <p className="p-8 text-muted-foreground">Loading your account…</p>
   if (me.isError) {
     return (
       <div className="mx-auto max-w-md p-8">

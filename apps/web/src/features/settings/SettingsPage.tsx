@@ -48,21 +48,21 @@ export function SettingsPage() {
       <h1 className="text-2xl font-semibold">Settings</h1>
       {notice && <Alert tone="success">{notice}</Alert>}
 
-      <section className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white p-5">
+      <section className="flex flex-col gap-2 rounded-lg border border-border bg-card p-5">
         <h2 className="font-semibold">Reset progress</h2>
-        <p className="text-sm text-slate-600">Clears scores, misconceptions, review dates and sessions. Your syllabus stays.</p>
+        <p className="text-sm text-muted-foreground">Clears scores, misconceptions, review dates and sessions. Your syllabus stays.</p>
         <div><Button variant="secondary" onClick={() => setDialog('reset')}>Reset progress</Button></div>
       </section>
 
-      <section className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white p-5">
+      <section className="flex flex-col gap-2 rounded-lg border border-border bg-card p-5">
         <h2 className="font-semibold">Start over</h2>
-        <p className="text-sm text-slate-600">Removes your progress and your syllabus so you can pick a new subject.</p>
+        <p className="text-sm text-muted-foreground">Removes your progress and your syllabus so you can pick a new subject.</p>
         <div><Button variant="secondary" onClick={() => setDialog('restart')}>Start over</Button></div>
       </section>
 
-      <section className="flex flex-col gap-2 rounded-lg border border-red-200 bg-white p-5">
-        <h2 className="font-semibold text-red-800">Delete account</h2>
-        <p className="text-sm text-slate-600">Permanently deletes your account and everything the tutor stored about you.</p>
+      <section className="flex flex-col gap-2 rounded-lg border border-destructive/30 bg-card p-5">
+        <h2 className="font-semibold text-red-800 dark:text-red-300">Delete account</h2>
+        <p className="text-sm text-muted-foreground">Permanently deletes your account and everything the tutor stored about you.</p>
         <div><Button variant="danger" onClick={() => setDialog('delete')}>Delete account</Button></div>
       </section>
 

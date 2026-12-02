@@ -26,7 +26,7 @@ export function DashboardPage() {
     if (focusWasDropped()) (progress.isError ? retryButton : heading).current?.focus()
   }, [progress.isPending, progress.isError, progress.errorUpdatedAt])
 
-  if (progress.isPending) return <p className="text-slate-600">Loading your progress…</p>
+  if (progress.isPending) return <p className="text-muted-foreground">Loading your progress…</p>
   if (progress.isError) {
     return (
       <Alert
@@ -58,7 +58,7 @@ export function DashboardPage() {
         <h1
           ref={heading}
           tabIndex={-1}
-          className="text-2xl font-semibold wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+          className="text-2xl font-semibold wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           {data.subject}
         </h1>
@@ -68,22 +68,22 @@ export function DashboardPage() {
           aria-valuemin={0}
           aria-valuemax={data.total_topics}
           aria-valuenow={data.mastered_count}
-          className="h-2 w-full overflow-hidden rounded-full bg-slate-200"
+          className="h-2 w-full overflow-hidden rounded-full bg-muted"
         >
-          <div className="h-full bg-indigo-600" style={{ width: `${percent}%` }} />
+          <div className="h-full bg-primary" style={{ width: `${percent}%` }} />
         </div>
-        <p className="text-sm text-slate-600">{data.mastered_count} of {data.total_topics} topics mastered</p>
+        <p className="text-sm text-muted-foreground">{data.mastered_count} of {data.total_topics} topics mastered</p>
       </section>
 
-      <section data-testid="recommendation" className="flex flex-col gap-3 rounded-lg border border-indigo-200 bg-white p-5">
+      <section data-testid="recommendation" className="flex flex-col gap-3 rounded-lg border border-primary/30 bg-card p-5">
         <h2 className="text-lg font-semibold">Next up</h2>
         {data.recommendation ? (
           <p className="wrap-anywhere">
             <span className="font-medium">{data.recommendation.title}</span>{' '}
-            <span className="text-sm text-slate-600">· {REASON_LABELS[data.recommendation.reason]}</span>
+            <span className="text-sm text-muted-foreground">· {REASON_LABELS[data.recommendation.reason]}</span>
           </p>
         ) : (
-          <p className="text-slate-700">You're all caught up. Reviews will appear here when they're due.</p>
+          <p className="text-foreground/80">You're all caught up. Reviews will appear here when they're due.</p>
         )}
         {start.isError && <Alert tone="error">{start.error.message}</Alert>}
         <div>

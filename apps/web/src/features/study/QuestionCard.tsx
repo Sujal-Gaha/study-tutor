@@ -24,12 +24,12 @@ export function QuestionCard({ prompt, disabled, focusOnMount = false, onSubmit 
 
   const { question } = prompt
   return (
-    <section aria-labelledby={headingId} className="rounded-lg border border-indigo-200 bg-white p-6 wrap-anywhere">
+    <section aria-labelledby={headingId} className="rounded-lg border border-primary/30 bg-card p-6 wrap-anywhere">
       <h2
         id={headingId}
         ref={heading}
         tabIndex={-1}
-        className="mb-3 text-sm font-semibold uppercase tracking-wide text-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+        className="mb-3 text-sm font-semibold uppercase tracking-wide text-primary-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         Question {prompt.index + 1} of {prompt.total}
       </h2>
@@ -61,14 +61,14 @@ function MultipleChoice({ prompt, options, disabled, onSubmit }: MultipleChoiceP
   return (
     <form onSubmit={submit}>
       <fieldset disabled={disabled} className="min-w-0">
-        <legend className="mb-3 max-w-full font-medium text-slate-900">
+        <legend className="mb-3 max-w-full font-medium text-foreground">
           <Markdown content={prompt} inline />
         </legend>
         <div className="flex flex-col gap-2">
           {options.map((option, index) => (
             <label
               key={index}
-              className="flex cursor-pointer items-center gap-3 rounded-md border border-slate-200 p-3 has-[:checked]:border-indigo-500 has-[:checked]:bg-indigo-50"
+              className="flex cursor-pointer items-center gap-3 rounded-md border border-border p-3 has-[:checked]:border-primary has-[:checked]:bg-primary/10"
             >
               <input
                 type="radio"
@@ -76,7 +76,7 @@ function MultipleChoice({ prompt, options, disabled, onSubmit }: MultipleChoiceP
                 value={index}
                 checked={selected === index}
                 onChange={() => setSelected(index)}
-                className="h-4 w-4 shrink-0 accent-indigo-600"
+                className="h-4 w-4 shrink-0 accent-primary"
               />
               <span className="min-w-0">
                 <Markdown content={option} inline />
@@ -108,10 +108,10 @@ function ShortAnswerInput({ prompt, criteria, disabled, onSubmit }: ShortAnswerI
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
-      <div className="font-medium text-slate-900">
+      <div className="font-medium text-foreground">
         <Markdown content={prompt} inline />
       </div>
-      <div className="text-sm text-slate-600">
+      <div className="text-sm text-muted-foreground">
         <p>Your answer will be checked for:</p>
         <ul className="list-disc pl-5">
           {criteria.map((criterion) => (

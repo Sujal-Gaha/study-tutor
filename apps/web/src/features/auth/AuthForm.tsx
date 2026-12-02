@@ -42,7 +42,7 @@ export function AuthForm({ mode }: AuthFormProps) {
   const isLogin = mode === 'login'
   return (
     <main className="mx-auto flex min-h-svh max-w-sm flex-col justify-center gap-6 px-4">
-      <h1 className="text-2xl font-semibold text-slate-900">{isLogin ? 'Log in' : 'Create your account'}</h1>
+      <h1 className="text-2xl font-semibold text-foreground">{isLogin ? 'Log in' : 'Create your account'}</h1>
       <form noValidate onSubmit={onSubmit} className="flex flex-col gap-4">
         <TextField
           label="Username"
@@ -67,9 +67,9 @@ export function AuthForm({ mode }: AuthFormProps) {
           {isLogin ? 'Log in' : 'Create account'}
         </Button>
       </form>
-      <p className="text-sm text-slate-600">
+      <p className="text-sm text-muted-foreground">
         {isLogin ? 'New here? ' : 'Already have an account? '}
-        <Link to={isLogin ? '/register' : '/login'} state={location.state} className="inline-flex min-h-11 min-w-11 items-center justify-center text-indigo-700 underline">
+        <Link to={isLogin ? '/register' : '/login'} state={location.state} className="inline-flex min-h-11 min-w-11 items-center justify-center text-primary-text underline">
           {isLogin ? 'Create an account' : 'Log in'}
         </Link>
       </p>

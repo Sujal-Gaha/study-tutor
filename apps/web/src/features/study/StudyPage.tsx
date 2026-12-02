@@ -19,11 +19,11 @@ function TopicHeader({ topic, headingRef }: { topic: TopicPublic; headingRef: Re
       <h1
         ref={headingRef}
         tabIndex={-1}
-        className="text-2xl font-semibold wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+        className="text-2xl font-semibold wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         {topic.title}
       </h1>
-      <p className="text-sm text-slate-600">
+      <p className="text-sm text-muted-foreground">
         {REASON_LABELS[topic.reason]} · {topic.difficulty} level{topic.is_review ? ' · review' : ''}
       </p>
     </header>
@@ -70,12 +70,12 @@ export function StudyPage() {
     focusAfterRetry.current = false
   }, [state.error])
 
-  if (snapshotPending) return <p className="text-slate-600">Loading your session…</p>
+  if (snapshotPending) return <p className="text-muted-foreground">Loading your session…</p>
   if (snapshotError) {
     return (
       <Alert tone="error" title="Could not open this session">
         <p>{snapshotError.message}</p>
-        <Link to="/dashboard" className="inline-flex min-h-11 items-center text-indigo-700 underline">Back to dashboard</Link>
+        <Link to="/dashboard" className="inline-flex min-h-11 items-center text-primary-text underline">Back to dashboard</Link>
       </Alert>
     )
   }
@@ -136,7 +136,7 @@ export function StudyPage() {
       )}
       {finished && <FinishedPanel reason={state.finishedReason} headingRef={finishedHeading} />}
       {working && !streamingLesson && (
-        <p role="status" className="text-sm text-slate-500">The tutor is thinking…</p>
+        <p role="status" className="text-sm text-muted-foreground">The tutor is thinking…</p>
       )}
     </div>
   )

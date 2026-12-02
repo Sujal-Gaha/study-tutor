@@ -57,12 +57,12 @@ export function DocumentsPage() {
     <div className="flex flex-col gap-8">
       <div>
         <h1 className="text-2xl font-semibold">Study material</h1>
-        <p className="mt-1 text-slate-600">
+        <p className="mt-1 text-muted-foreground">
           Upload notes or readings. New lessons and quizzes will draw on them and cite the parts they used.
         </p>
       </div>
 
-      <form onSubmit={onSubmit} className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-5">
+      <form onSubmit={onSubmit} className="flex flex-col gap-3 rounded-lg border border-border bg-card p-5">
         <label htmlFor="document-file" className="text-sm font-medium">Choose a file</label>
         <input
           id="document-file"
@@ -75,7 +75,7 @@ export function DocumentsPage() {
           className="min-h-11 max-w-full text-sm"
         />
         {/* The size limit is server configuration; a file over it is refused with the real number. */}
-        <p id="document-file-hint" className="text-xs text-slate-500">PDF, Markdown or plain text.</p>
+        <p id="document-file-hint" className="text-xs text-muted-foreground">PDF, Markdown or plain text.</p>
         {upload.isError && (
           <div id="document-file-error">
             <Alert tone="error">{upload.error.message}</Alert>
@@ -91,11 +91,11 @@ export function DocumentsPage() {
           id="documents-heading"
           ref={listHeading}
           tabIndex={-1}
-          className="text-lg font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+          className="text-lg font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           Your documents
         </h2>
-        {documents.isPending && <p className="text-slate-600">Loading your study material…</p>}
+        {documents.isPending && <p className="text-muted-foreground">Loading your study material…</p>}
         {documents.isError && (
           <Alert
             tone="error"
@@ -117,15 +117,15 @@ export function DocumentsPage() {
           </Alert>
         )}
         {documents.data?.length === 0 && (
-          <p className="text-slate-600">No study material yet. Upload a file above to add your first document.</p>
+          <p className="text-muted-foreground">No study material yet. Upload a file above to add your first document.</p>
         )}
         {documents.data && documents.data.length > 0 && (
           <ul aria-label="Your documents" className="flex flex-col gap-2">
             {documents.data.map((doc) => (
-              <li key={doc.id} className="flex items-center justify-between gap-4 rounded-md border border-slate-200 bg-white p-4">
+              <li key={doc.id} className="flex items-center justify-between gap-4 rounded-md border border-border bg-card p-4">
                 <div className="min-w-0">
                   <p className="font-medium wrap-anywhere">{doc.filename}</p>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-muted-foreground">
                     {`${formatSize(doc.size_bytes)} · ${doc.chunk_count} sections · added ${formatDate(doc.created_at)}`}
                   </p>
                 </div>
