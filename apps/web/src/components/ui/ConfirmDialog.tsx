@@ -42,12 +42,12 @@ export function ConfirmDialog({
         event.preventDefault()
         if (!pending) onCancel()
       }}
-      className="m-auto w-full max-w-md rounded-lg p-6 shadow-xl backdrop:bg-slate-900/50"
+      className="m-auto w-full max-w-md rounded-lg p-6 shadow-xl backdrop:bg-black/50 bg-card text-card-foreground"
     >
       {open && (
         <>
-          <h2 id={titleId} className="text-lg font-semibold wrap-anywhere text-slate-900">{title}</h2>
-          <div className="mt-2 flex flex-col gap-3 text-sm text-slate-700">{children}</div>
+          <h2 id={titleId} className="text-lg font-semibold wrap-anywhere text-foreground">{title}</h2>
+          <div className="mt-2 flex flex-col gap-3 text-sm text-foreground/80">{children}</div>
           <div className="mt-6 flex justify-end gap-3">
             <Button variant="secondary" onClick={onCancel} disabled={pending}>Cancel</Button>
             <Button variant="danger" onClick={onConfirm} loading={pending} loadingLabel={pendingLabel} disabled={confirmDisabled}>

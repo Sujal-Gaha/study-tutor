@@ -50,9 +50,9 @@ export function OnboardingPage() {
         <h1 className="text-2xl font-semibold wrap-anywhere">Your syllabus for {create.data.subject}</h1>
         <ol aria-label="Syllabus" className="flex flex-col gap-3">
           {create.data.topics.map((topic) => (
-            <li key={topic.id} className="rounded-md border border-slate-200 bg-white p-4 wrap-anywhere">
+            <li key={topic.id} className="rounded-md border border-border bg-card p-4 wrap-anywhere">
               <p className="font-medium">{topic.position + 1}. {topic.title}</p>
-              <p className="text-sm text-slate-600">{topic.summary}</p>
+              <p className="text-sm text-muted-foreground">{topic.summary}</p>
             </li>
           ))}
         </ol>
@@ -72,7 +72,7 @@ export function OnboardingPage() {
     <section className="flex flex-col gap-6">
       <div>
         <h1 className="text-2xl font-semibold">What do you want to learn?</h1>
-        <p className="mt-1 text-slate-600">The tutor drafts a short syllabus from your subject and goals.</p>
+        <p className="mt-1 text-muted-foreground">The tutor drafts a short syllabus from your subject and goals.</p>
       </div>
       <form noValidate onSubmit={onSubmit} className="flex flex-col gap-4">
         <TextField
@@ -93,7 +93,7 @@ export function OnboardingPage() {
           disabled={create.isPending}
         />
         {create.isPending && (
-          <p role="status" className="text-sm text-slate-600">
+          <p role="status" className="text-sm text-muted-foreground">
             Drafting your syllabus. This can take up to a minute with a local model.
           </p>
         )}
