@@ -11,6 +11,7 @@ class Settings(BaseSettings):
 
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = "qwen3:4b"
+    ollama_reasoning: bool | None = True
     llm_timeout_seconds: float = Field(default=60.0, gt=0)
     llm_max_retries: int = Field(default=2, ge=0, le=5)
 
@@ -31,6 +32,13 @@ class Settings(BaseSettings):
     retrieval_max_distance: float = Field(default=0.45, gt=0, le=2)
     chroma_path: str = "data/chroma"
     max_upload_mb: int = Field(default=5, ge=1, le=50)
+
+    @field_validator("ollama_reasoning", mode="before")
+    @classmethod
+    def _blank_or_none_to_null(cls, value: object) -> object:
+        if isinstance(value, str) and value.strip().lower() in {"", "none", "null"}:
+            return None
+        return value
 
     @field_validator("jwt_secret")
     @classmethod

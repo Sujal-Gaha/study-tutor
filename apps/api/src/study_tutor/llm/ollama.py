@@ -37,7 +37,8 @@ class OllamaTutorModel:
             base_url=settings.ollama_base_url,
             temperature=0.3,
             # qwen3 otherwise streams its reasoning into the content; with reasoning=True it is returned separately and we discard it (never logged).
-            reasoning=True,
+            # Non-thinking models (e.g. mistral:7b) reject any explicit `think` flag with HTTP 400, so omit it (None) unless enabled.
+            reasoning=True if settings.ollama_reasoning else None,
             client_kwargs={"timeout": settings.llm_timeout_seconds},
         )
 

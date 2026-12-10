@@ -128,6 +128,7 @@ Settings are read from `TUTOR_*` environment variables and `apps/api/.env`, only
 |---|---|---|
 | `TUTOR_OLLAMA_BASE_URL` | `http://localhost:11434` | Ollama server URL |
 | `TUTOR_OLLAMA_MODEL` | `qwen3:4b` | Chat model for syllabus, lessons, quizzes and grading |
+| `TUTOR_OLLAMA_REASONING` | `true` | Separate thinking tokens (`true` for thinking models like `qwen3:4b`; `false` to omit `think` for non-thinking models like `mistral:7b`) |
 | `TUTOR_LLM_TIMEOUT_SECONDS` | `60` | Timeout for one model call |
 | `TUTOR_LLM_MAX_RETRIES` | `2` | Retries for invalid or failed model output (0 to 5) |
 | `TUTOR_DATABASE_PATH` | `data/tutor.db` | SQLite file for learners, progress and documents |

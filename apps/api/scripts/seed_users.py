@@ -26,12 +26,12 @@ ACCOUNTS_TO_SEED = [
     {
         "role": "Admin",
         "username": "admin",
-        "password": "AdminPassword123!",
+        "password": "admin@123",
     },
     {
         "role": "User",
         "username": "user",
-        "password": "UserPassword123!",
+        "password": "user@123",
     },
 ]
 
