@@ -43,3 +43,26 @@ def test_embedding_settings_are_bounded() -> None:
     ):
         with pytest.raises(ValidationError):
             Settings(_env_file=None, jwt_secret=SecretStr("s" * 32), **bad)
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("true", True),
+        ("True", True),
+        ("false", False),
+        ("False", False),
+        ("", None),
+        ("none", None),
+        ("null", None),
+    ],
+)
+def test_ollama_reasoning_parses_env_values(
+    monkeypatch: pytest.MonkeyPatch, raw: str, expected: bool | None
+) -> None:
+    monkeypatch.setenv("TUTOR_JWT_SECRET", "s" * 32)
+    monkeypatch.setenv("TUTOR_OLLAMA_REASONING", raw)
+
+    settings = Settings(_env_file=None)
+
+    assert settings.ollama_reasoning is expected

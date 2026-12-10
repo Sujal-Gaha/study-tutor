@@ -152,6 +152,14 @@ def test_default_chat_returns_reasoning_separately(settings: Settings) -> None:
     assert tutor._chat.reasoning is True
 
 
+@pytest.mark.parametrize("reasoning", [False, None])
+def test_non_reasoning_omits_think_parameter(settings: Settings, reasoning: bool | None) -> None:
+    tutor = OllamaTutorModel(settings.model_copy(update={"ollama_reasoning": reasoning}))
+
+    assert isinstance(tutor._chat, ChatOllama)
+    assert tutor._chat.reasoning is None
+
+
 async def test_stream_lesson_never_yields_reasoning(settings: Settings) -> None:
     tutor = OllamaTutorModel(settings, chat=ReasoningStreamChatModel(messages=iter([])))
 
