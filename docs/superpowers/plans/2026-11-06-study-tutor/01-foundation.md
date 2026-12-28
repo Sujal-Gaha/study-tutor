@@ -34,7 +34,7 @@ Read `00-index.md` first (Global Constraints apply to every task).
 - [ ] **Step 1: Commit the skeleton and branch**
 
 ```bash
-cd /home/sujal/programming/personal/study-tutor
+cd study-tutor
 git add -A
 git commit -m "chore: scaffold pnpm + uv monorepo with FastAPI and React apps"
 git checkout -b feat/study-tutor
